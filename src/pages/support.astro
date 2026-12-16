@@ -1,0 +1,80 @@
+---
+import Base from '../layouts/Base.astro';
+import PromptBar from '../components/PromptBar.astro';
+
+const publishableKey =
+  'pk_test_51UetrvHwEU5QmOKGF2xQJQIIbJTpqiVoaxGq68YR0qgcsrrvlzrRjgFKTwaywoVUCpPiGrzQfCCU027VZom7LeKu00JIDmMV7d';
+const buyButtonId = 'buy_btn_1UnQKNHwEU5QmOKG28FWm2Gd';
+
+const paymentLink = 'https://buy.stripe.com/test_9B63cvat4d324vn2ds0oM00';
+---
+
+<Base
+  title="Support — DuckTapeMan35"
+  description="Support duckwm, wayluck and quill with a one-time contribution."
+>
+  <PromptBar />
+
+  <main id="main" class="wrap">
+    <section class="section" aria-labelledby="support-title">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Support</p>
+          <h1 id="support-title">Support my projects</h1>
+        </div>
+      </div>
+
+      <div class="prose support__intro">
+        <p>
+          My software is free and open source. If it is useful to you, a one-time contribution helps me keep working on them. Thank you.
+        </p>
+        <p>
+          Contributions are voluntary and go toward development time. They are not tax-deductible and do not buy features or priority support.
+        </p>
+        <p>Choose any amount. The checkout opens here, on this page.</p>
+      </div>
+
+      <div class="support__checkout">
+        <stripe-buy-button
+          buy-button-id={buyButtonId}
+          publishable-key={publishableKey}
+        ></stripe-buy-button>
+      </div>
+
+      {
+        paymentLink && (
+          <noscript>
+            <p class="support__note">
+              The checkout needs JavaScript.{' '}
+              <a href={paymentLink}>Pay on Stripe instead</a>.
+            </p>
+          </noscript>
+        )
+      }
+      <p class="support__note">Payments are processed by Stripe.</p>
+    </section>
+  </main>
+
+  <script is:inline async src="https://js.stripe.com/v3/buy-button.js"></script>
+</Base>
+
+<style>
+  .support__intro {
+    max-width: 48rem;
+    margin-top: 1.5rem;
+  }
+
+  .support__checkout {
+    display: grid;
+    justify-items: start;
+    margin-top: 2rem;
+    max-width: 48rem;
+  }
+
+  .support__note {
+    max-width: 48rem;
+    margin-top: 0.9rem;
+    color: var(--muted);
+    font-size: var(--size-sm);
+  }
+</style>

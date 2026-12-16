@@ -3,6 +3,7 @@ const pathname = Astro.url.pathname;
 const isHome = pathname === '/';
 const isBlog = pathname === '/blog' || pathname.startsWith('/blog/');
 const isCv = pathname === '/cv' || pathname.startsWith('/cv/');
+const isSupport = pathname === '/support' || pathname.startsWith('/support/');
 ---
 
 <header class="site-header">
@@ -33,11 +34,11 @@ const isCv = pathname === '/cv' || pathname.startsWith('/cv/');
         cv
       </a>
       <a
-        class="seg nav-github"
-        href="https://github.com/DuckTapeMan35"
-        rel="me"
+        class="seg nav-support"
+        href="/support/"
+        aria-current={isSupport ? 'page' : undefined}
       >
-        github
+        support
       </a>
     </div>
   </nav>
@@ -80,7 +81,7 @@ const isCv = pathname === '/cv' || pathname.startsWith('/cv/');
     --seg-fg: var(--zm-bg);
   }
 
-  .seg.nav-github {
+  .seg.nav-support {
     --seg-bg: var(--zm-nebula);
     --seg-fg: var(--zm-bg);
   }

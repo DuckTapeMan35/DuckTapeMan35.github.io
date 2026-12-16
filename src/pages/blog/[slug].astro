@@ -1,8 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import PromptBar from '../../components/PromptBar.astro';
-import { posts } from '../../data/posts';
-import { formatPostDate, posts } from '../../data/posts';
+import { formatPostDate, posts, type Post } from '../../data/posts';
 import { renderD2Blocks } from '../../lib/d2';
 
 export function getStaticPaths() {
