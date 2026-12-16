@@ -1,16 +1,101 @@
 ---
+import Base from '../layouts/Base.astro';
+import PromptBar from '../components/PromptBar.astro';
+import ProjectCard from '../components/ProjectCard.astro';
+import { projects } from '../data/projects';
 ---
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
-</html>
+<Base>
+  <PromptBar />
+
+  <main id="main" class="wrap">
+    <section class="hero" aria-labelledby="hero-title">
+      <p class="eyebrow">duck</p>
+      <h1 id="hero-title">Systems software, done right.</h1>
+      <p class="hero__lead">
+      I build systems that ensure data and control flow integrity <strong>structurally</strong>.
+      </p>
+      <p class="hero__lead">
+      <strong>Flexibility</strong> should not be sacrificed for <strong>security</strong>.
+      </p>
+      <p class="hero__lead">
+      <strong>Security</strong> should be <strong>absolute</strong>.
+      </p>
+      <div class="hero__actions">
+        <a class="btn btn--primary" href="#projects">View projects</a>
+        <a class="btn" href="https://github.com/DuckTapeMan35" rel="me">GitHub</a>
+      </div>
+    </section>
+
+    <section id="projects" class="section" aria-labelledby="projects-title">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Featured projects</p>
+          <h2 id="projects-title">Projects</h2>
+        </div>
+      </div>
+
+      <div class="project-grid">
+        {projects.map((project) => <ProjectCard project={project} />)}
+      </div>
+    </section>
+  </main>
+</Base>
+
+<style>
+  .hero {
+    max-width: 52rem;
+    padding-block: clamp(3rem, 9vw, 7rem) clamp(2.5rem, 6vw, 4.5rem);
+  }
+
+  .hero h1 {
+    margin-top: 0.85rem;
+    font-size: var(--size-2xl);
+  }
+
+  .hero__lead {
+    max-width: 44rem;
+    margin-top: 1.25rem;
+    color: var(--muted);
+    font-size: var(--size-lg);
+    line-height: 1.5;
+  }
+
+  .hero__lead strong {
+    color: var(--text);
+    font-weight: 650;
+  }
+
+  .hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 2rem;
+  }
+
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem 2rem;
+  }
+
+  .section-head h2 {
+    margin-top: 0.75rem;
+    font-size: var(--size-xl);
+  }
+
+  .section-head__note {
+    max-width: 32rem;
+    color: var(--muted);
+    font-size: var(--size-sm);
+  }
+
+  .project-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19.5rem), 1fr));
+    gap: 1.25rem;
+    margin-top: 2rem;
+  }
+</style>

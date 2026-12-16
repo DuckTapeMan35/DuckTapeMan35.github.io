@@ -1,53 +1,208 @@
+/* ==========================================================================
+   Tokyo Night (Night) + bobthefish-inspired design tokens
+   ========================================================================== */
+
 :root {
   color-scheme: dark;
-  --bg: #1b1d1e;
-  --surface: #22262a;
-  --text: #f1f1f1;
-  --muted: #a0a6ad;
-  --line: #343a40;
 
-  --host-bg: #255e87;
-  --host-fg: #ffffff;
-  --path-bg: #a3a3a3;
-  --path-fg: #1f1f1f;
-  --cwd-bg: #ffffff;
-  --cwd-fg: #333333;
-  --repo-bg: #0c4801;
-  --repo-fg: #addc10;
-  --accent-bg: #f6b117;
-  --accent-fg: #3a2a03;
-  --alert-bg: #ce000f;
-  --alert-fg: #ffffff;
+  /* Tokyo Night palette */
+  --tn-bg: #1a1b26;
+  --tn-bg-dark: #16161e;
+  --tn-bg-highlight: #292e42;
+  --tn-fg: #c0caf5;
+  --tn-fg-dark: #a9b1d6;
+  --tn-terminal-black: #414868;
+  --tn-blue: #7aa2f7;
+  --tn-cyan: #7dcfff;
+  --tn-green: #9ece6a;
+  --tn-yellow: #e0af68;
+  --tn-orange: #ff9e64;
+  --tn-red: #f7768e;
+  --tn-purple: #bb9af7;
+
+  /* Surfaces and text */
+  --bg: var(--tn-bg);
+  --bg-deep: var(--tn-bg-dark);
+  --surface: #1f2335;
+  --surface-2: var(--tn-bg-highlight);
+  --text: var(--tn-fg);
+  --muted: #9aa5ce;
+  --line: #3b4261;
+
+  /* Powerline segments */
+  --host-bg: var(--tn-blue);
+  --host-fg: var(--tn-bg);
+  --path-bg: var(--tn-terminal-black);
+  --path-fg: var(--tn-fg);
+  --cwd-bg: var(--tn-fg);
+  --cwd-fg: var(--tn-bg);
+  --repo-bg: var(--tn-green);
+  --repo-fg: var(--tn-bg);
+  --accent-bg: var(--tn-yellow);
+  --accent-fg: var(--tn-bg);
+  --alert-bg: var(--tn-red);
+  --alert-fg: var(--tn-bg);
+
+  --focus: var(--tn-cyan);
+
+  --font-mono: "MonaspiceNe Nerd Font Mono", "MonaspiceNe Nerd Font",
+    "Monaspace Neon", ui-monospace, "SFMono-Regular", "Cascadia Code",
+    "JetBrains Mono", Menlo, Consolas, monospace;
+  --font-sans: var(--font-mono);
+
+  --wrap: 70rem;
+  --gutter: 1.25rem;
+  --notch: 0.6rem;
+  --radius: 0.75rem;
+
+  --size-sm: clamp(0.8125rem, 0.78rem + 0.15vw, 0.9rem);
+  --size-base: clamp(1rem, 0.96rem + 0.2vw, 1.0625rem);
+  --size-lg: clamp(1.2rem, 1.1rem + 0.5vw, 1.5rem);
+  --size-xl: clamp(1.6rem, 1.4rem + 1vw, 2.25rem);
+  --size-2xl: clamp(2.2rem, 1.7rem + 2.4vw, 4rem);
+}
+
+/* ==========================================================================
+   Base
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 2rem;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
-  background: var(--bg);
+  min-height: 100vh;
+  background:
+    radial-gradient(70rem 32rem at 50% -12rem, rgb(122 162 247 / 0.16), transparent 65%),
+    var(--bg);
   color: var(--text);
-  font-family: ui-monospace, "SFMono-Regular", "Cascadia Code",
-    "JetBrains Mono", Menlo, Consolas, monospace;
+  font-family: var(--font-sans);
+  font-size: var(--size-base);
   line-height: 1.65;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+code,
+kbd,
+samp {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+::selection {
+  background: var(--host-bg);
+  color: var(--host-fg);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.muted {
+  color: var(--muted);
 }
 
 .wrap {
-  width: min(100% - 2.5rem, 70rem);
+  width: min(100% - (var(--gutter) * 2), var(--wrap));
   margin-inline: auto;
 }
 
-.prompt {
-  --notch: .6rem;
+main.wrap {
+  padding-bottom: clamp(3rem, 8vw, 6rem);
+}
+
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 1rem;
+  z-index: 100;
+  padding: 0.55rem 0.9rem;
+  border-radius: 0.4rem;
+  background: var(--cwd-bg);
+  color: var(--cwd-fg);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  font-weight: 700;
+  transform: translateY(-200%);
+  transition: transform 120ms ease;
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+.section {
+  padding-block: clamp(2rem, 5vw, 3.5rem);
+}
+
+/* ==========================================================================
+   Powerline-style segments (bobthefish visual language)
+   ========================================================================== */
+
+.segbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: stretch;
-  font-size: .875rem;
-  font-weight: 600;
-  line-height: 1.4;
+  row-gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
 }
 
 .seg {
-  padding: .45rem 1rem .45rem calc(1rem + var(--notch));
+  --seg-bg: var(--surface-2);
+  --seg-fg: var(--text);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
   margin-left: calc(var(--notch) * -1);
+  padding: 0.5rem 0.9rem 0.5rem calc(0.9rem + var(--notch));
   background: var(--seg-bg);
   color: var(--seg-fg);
+  text-decoration: none;
+  white-space: nowrap;
   clip-path: polygon(0 0,
       calc(100% - var(--notch)) 0,
       100% 50%,
@@ -58,12 +213,26 @@ body {
 
 .seg:first-child {
   margin-left: 0;
-  padding-left: 1rem;
+  padding-left: 0.9rem;
   clip-path: polygon(0 0,
       calc(100% - var(--notch)) 0,
       100% 50%,
       calc(100% - var(--notch)) 100%,
       0 100%);
+}
+
+a.seg {
+  transition: filter 120ms ease;
+}
+
+a.seg:hover {
+  filter: brightness(1.1);
+}
+
+a.seg:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -4px;
+  z-index: 2;
 }
 
 .seg--host {
@@ -84,4 +253,146 @@ body {
 .seg--repo {
   --seg-bg: var(--repo-bg);
   --seg-fg: var(--repo-fg);
+}
+
+.seg--accent {
+  --seg-bg: var(--accent-bg);
+  --seg-fg: var(--accent-fg);
+}
+
+.seg--alert {
+  --seg-bg: var(--alert-bg);
+  --seg-fg: var(--alert-fg);
+}
+
+.seg--muted {
+  --seg-bg: var(--surface-2);
+  --seg-fg: var(--text);
+}
+
+/* Right prompt: arrows point left and the last segment ends flat */
+.segbar--right .seg,
+.seg.seg--right {
+  margin-left: calc(var(--notch) * -1);
+  padding: 0.5rem 0.9rem 0.5rem calc(0.9rem + var(--notch));
+  clip-path: polygon(0 50%,
+      var(--notch) 0,
+      100% 0,
+      100% 100%,
+      var(--notch) 100%);
+}
+
+.segbar--right .seg:first-child {
+  margin-left: 0;
+}
+
+/* ==========================================================================
+   Small shared primitives
+   ========================================================================== */
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--accent-bg);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.eyebrow::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.03);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.chip--repo {
+  border-color: rgb(158 206 106 / 0.35);
+  background: rgb(158 206 106 / 0.1);
+  color: var(--tn-green);
+}
+
+.chip--accent {
+  border-color: rgb(224 175 104 / 0.35);
+  background: rgb(224 175 104 / 0.1);
+  color: var(--tn-yellow);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.5rem;
+  padding: 0.55rem 0.95rem;
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    transform 120ms ease;
+}
+
+.btn:hover {
+  border-color: #545c7e;
+  background: var(--surface-2);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn--primary {
+  border-color: var(--accent-bg);
+  background: var(--accent-bg);
+  color: var(--accent-fg);
+}
+
+.btn--primary:hover {
+  border-color: #ecc17f;
+  background: #ecc17f;
+  color: var(--accent-fg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
