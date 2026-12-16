@@ -1,0 +1,87 @@
+:root {
+  color-scheme: dark;
+  --bg: #1b1d1e;
+  --surface: #22262a;
+  --text: #f1f1f1;
+  --muted: #a0a6ad;
+  --line: #343a40;
+
+  --host-bg: #255e87;
+  --host-fg: #ffffff;
+  --path-bg: #a3a3a3;
+  --path-fg: #1f1f1f;
+  --cwd-bg: #ffffff;
+  --cwd-fg: #333333;
+  --repo-bg: #0c4801;
+  --repo-fg: #addc10;
+  --accent-bg: #f6b117;
+  --accent-fg: #3a2a03;
+  --alert-bg: #ce000f;
+  --alert-fg: #ffffff;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-monospace, "SFMono-Regular", "Cascadia Code",
+    "JetBrains Mono", Menlo, Consolas, monospace;
+  line-height: 1.65;
+}
+
+.wrap {
+  width: min(100% - 2.5rem, 70rem);
+  margin-inline: auto;
+}
+
+.prompt {
+  --notch: .6rem;
+  display: flex;
+  align-items: stretch;
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.seg {
+  padding: .45rem 1rem .45rem calc(1rem + var(--notch));
+  margin-left: calc(var(--notch) * -1);
+  background: var(--seg-bg);
+  color: var(--seg-fg);
+  clip-path: polygon(0 0,
+      calc(100% - var(--notch)) 0,
+      100% 50%,
+      calc(100% - var(--notch)) 100%,
+      0 100%,
+      var(--notch) 50%);
+}
+
+.seg:first-child {
+  margin-left: 0;
+  padding-left: 1rem;
+  clip-path: polygon(0 0,
+      calc(100% - var(--notch)) 0,
+      100% 50%,
+      calc(100% - var(--notch)) 100%,
+      0 100%);
+}
+
+.seg--host {
+  --seg-bg: var(--host-bg);
+  --seg-fg: var(--host-fg);
+}
+
+.seg--path {
+  --seg-bg: var(--path-bg);
+  --seg-fg: var(--path-fg);
+}
+
+.seg--cwd {
+  --seg-bg: var(--cwd-bg);
+  --seg-fg: var(--cwd-fg);
+}
+
+.seg--repo {
+  --seg-bg: var(--repo-bg);
+  --seg-fg: var(--repo-fg);
+}

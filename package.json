@@ -6,10 +6,10 @@
     "node": ">=22.23.4"
   },
   "scripts": {
-    "dev": "astro dev",
-    "build": "astro build",
-    "preview": "astro preview",
-    "astro": "astro"
+    "wasm": "zig build -Doptimize=ReleaseSmall",
+    "dev": "npm run wasm && astro dev",
+    "build": "npm run wasm && astro build",
+    "preview": "astro preview"
   },
   "dependencies": {
     "astro": "^7.5.2"
