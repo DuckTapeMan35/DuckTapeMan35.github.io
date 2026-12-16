@@ -143,7 +143,7 @@ samp {
 }
 
 ::selection {
-  background: var(--host-bg);
+  background: var(--card-accent, var(--host-bg));
   color: var(--host-fg);
 }
 
@@ -160,6 +160,33 @@ samp {
   width: 100%;
   margin-inline: 0;
   padding-inline: var(--gutter);
+}
+
+.wrap--center .card-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.25rem;
+}
+
+.wrap.wrap--center {
+  max-width: 84rem;
+  margin-inline: auto;
+}
+
+/* Cards still share flex sizing so they fill and center their rows. */
+.wrap--home .card-grid>.card {
+  flex: 1 1 min(100%, 19.5rem);
+}
+
+/* Project cards stay 26rem wide; media becomes 14.625rem tall at 16:9. */
+.card-grid--projects>.card {
+  max-width: 26rem;
+}
+
+/* Blog cards get their own width; media becomes 18rem tall at 16:9. */
+.card-grid--posts>.card {
+  max-width: 32rem;
 }
 
 main.wrap {
@@ -418,7 +445,7 @@ a.seg:focus-visible {
 
 .card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19.5rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19.5rem), 1fr));
   gap: 1.25rem;
   margin-top: 2rem;
 }
@@ -688,4 +715,140 @@ a.seg:focus-visible {
 
 .prose :not(pre)>code {
   font-size: 0.95em;
+}
+
+/* ==========================================================================
+   Shared card shell (project cards and blog post cards)
+   ========================================================================== */
+
+.card {
+  --card-accent: var(--host-bg);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  scroll-margin-top: 2rem;
+  transition: border-color 150ms ease;
+}
+
+.card:hover {
+  border-color: var(--card-accent);
+}
+
+.card:hover .card__link {
+  color: var(--card-accent);
+}
+
+.card__media {
+  width: 100%;
+  flex-shrink: 0;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-deep);
+}
+
+.card__media :is(img, video) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.card__bar {
+  padding-right: 0.25rem;
+}
+
+.card__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 1.25rem;
+}
+
+.card__title {
+  font-family: var(--font-mono);
+  font-size: clamp(1.35rem, 1.2rem + 0.6vw, 1.7rem);
+  letter-spacing: -0.03em;
+}
+
+.card__desc {
+  margin-top: 0.65rem;
+  line-height: 1.55;
+}
+
+.card__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 1.15rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card__link {
+  color: inherit;
+  text-decoration: none;
+  transition: color 120ms ease;
+}
+
+.card__link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  cursor: pointer;
+}
+
+.card:has(.card__link:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.card__link:focus-visible {
+  outline: none;
+}
+
+/* ---------- page transitions: short cross-fade between documents ---------- */
+
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 140ms;
+  animation-timing-function: ease;
+}
+
+::view-transition-old(root) {
+  animation-name: page-fade-out;
+}
+
+::view-transition-new(root) {
+  animation-name: page-fade-in;
+}
+
+@keyframes page-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
 }

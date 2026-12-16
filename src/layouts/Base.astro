@@ -39,5 +39,32 @@ const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url);
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
     <slot />
+    <script>
+      let frame = 0;
+
+      function equalizeCards() {
+        for (const grid of document.querySelectorAll<HTMLElement>('.card-grid')) {
+          const cards = Array.from(
+            grid.querySelectorAll<HTMLElement>(':scope > .card'),
+          );
+          if (cards.length === 0) continue;
+
+          for (const card of cards) card.style.minHeight = '';
+          const tallest = Math.max(
+            ...cards.map((card) => card.getBoundingClientRect().height),
+          );
+          for (const card of cards) card.style.minHeight = `${tallest}px`;
+        }
+      }
+
+      function scheduleEqualize() {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(equalizeCards);
+      }
+
+      scheduleEqualize();
+      document.fonts?.ready.then(scheduleEqualize);
+      window.addEventListener('resize', scheduleEqualize);
+    </script>
   </body>
 </html>

@@ -12,6 +12,9 @@ export interface Post {
   description: string;
   date: string;
   tags: string[];
+  image?: string;
+  imageAlt?: string;
+  readingMinutes: number;
   html: string;
   toc: TocEntry[];
   source: string;
@@ -27,8 +30,16 @@ const sources = import.meta.glob<string>('/src/content/blog/*.norg', {
   import: 'default',
 });
 
+const UNQUOTED = /^(["'])([\s\S]*)\1$/;
+
 function text(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
+  if (typeof value !== 'string') {
+    return undefined;
+  }
+
+  // Metadata values may arrive with their quotes intact; drop them.
+  const unquoted = value.trim().replace(UNQUOTED, '$2').trim();
+  return unquoted !== '' ? unquoted : undefined;
 }
 
 function toTags(value: unknown): string[] {
@@ -47,6 +58,30 @@ function isValidDate(value: string): boolean {
 
   const date = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function countWords(html: string): number {
+  // Code blocks are not prose; drop them before stripping tags.
+  const prose = html
+    .replace(/<pre\b[\s\S]*?<\/pre>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&(?:[a-z][a-z0-9]+|#\d+|#x[\da-f]+);/gi, ' ');
+  return prose.match(/\S+/g)?.length ?? 0;
+}
+
+function readingMinutesFor(html: string): number {
+  return Math.max(1, Math.ceil(countWords(html) / 200));
+}
+
+const dateFormatter = new Intl.DateTimeFormat('en', {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
+
+export function formatPostDate(date: string): string {
+  return dateFormatter.format(new Date(`${date}T00:00:00Z`));
 }
 
 function postFromModule(
@@ -79,6 +114,9 @@ function postFromModule(
     description: text(module.metadata.description) ?? '',
     date,
     tags: toTags(module.metadata.tags),
+    image: text(module.metadata.image),
+    imageAlt: text(module.metadata.image_alt) ?? text(module.metadata.imageAlt),
+    readingMinutes: readingMinutesFor(module.html),
     html: module.html,
     toc: module.toc,
     source,

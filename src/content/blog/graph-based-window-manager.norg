@@ -2,9 +2,10 @@
 title: Graph based window management
 description: How using good data representation leads to flexibility and performance
 date: 2026-12-16
+image: /thumbnails/blog/graph-based-wm.png
 tags: [
-  norg
-  astro
+  wm
+  graph
 ]
 @end
 

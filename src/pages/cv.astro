@@ -1,0 +1,376 @@
+---
+import Base from '../layouts/Base.astro';
+import PromptBar from '../components/PromptBar.astro';
+import { cv } from '../data/cv';
+---
+
+<Base
+  title={`CV — ${cv.name}`}
+  description={`${cv.headline}. CV of ${cv.name}.`}
+>
+  <PromptBar />
+
+  <main id="main" class="wrap">
+    <article class="cv">
+      <header class="cv__header">
+        <p class="eyebrow">CV</p>
+        <h1 class="cv__name">{cv.name}</h1>
+        <p class="cv__headline">{cv.headline}</p>
+
+        <div class="cv__meta">
+          <div class="segbar">
+            <span class="seg seg--host">{cv.location}</span>
+            <span class="seg seg--muted">updated {cv.updated}</span>
+          </div>
+
+          <ul class="cv__links" role="list">
+            {cv.links.map((link) => (
+              <li>
+                <a class="btn" href={link.href}>{link.label}</a>
+              </li>
+            ))}
+            <li>
+              <button class="btn btn--primary cv__print" type="button" onclick="window.print()">
+                Print / PDF
+              </button>
+            </li>
+          </ul>
+        </div>
+      </header>
+
+      <section class="cv__section">
+        <h2 class="cv__section-title">Profile</h2>
+        <div class="cv__prose">
+          {cv.profile.map((paragraph) => <p>{paragraph}</p>)}
+        </div>
+      </section>
+
+      <section class="cv__section">
+        <h2 class="cv__section-title">Experience</h2>
+        <ol class="cv__roles" role="list">
+          {cv.experience.map((role) => (
+            <li class="cv__role">
+              <div class="cv__role-head">
+                <h3 class="cv__role-title">{role.title}</h3>
+                <p class="cv__role-org">
+                  {role.orgHref ? <a href={role.orgHref}>{role.org}</a> : role.org}
+                </p>
+                <p class="cv__role-when">
+                  <span>{role.period}</span>
+                  {role.location && <span class="muted"> · {role.location}</span>}
+                </p>
+              </div>
+
+              {role.summary && <p class="cv__role-summary">{role.summary}</p>}
+
+              {role.points.length > 0 && (
+                <ul class="cv__points" role="list">
+                  {role.points.map((point) => <li>{point}</li>)}
+                </ul>
+              )}
+
+              {role.tags && role.tags.length > 0 && (
+                <ul class="cv__tags" role="list" aria-label="Technologies">
+                  {role.tags.map((tag) => <li class="chip">{tag}</li>)}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section class="cv__section">
+        <h2 class="cv__section-title">Projects</h2>
+        <ul class="cv__projects" role="list">
+          {cv.projects.map((project) => (
+            <li class="cv__project">
+              <a class="cv__project-name" href={project.href}>{project.name}</a>
+              <p class="cv__project-summary">{project.summary}</p>
+              {project.tags && project.tags.length > 0 && (
+                <ul class="cv__tags" role="list" aria-label="Technologies">
+                  {project.tags.map((tag) => <li class="chip">{tag}</li>)}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section class="cv__section">
+        <h2 class="cv__section-title">Skills</h2>
+        <dl class="cv__skills">
+          {cv.skills.map((group) => (
+            <div class="cv__skill-group">
+              <dt class="cv__skill-label">{group.label}</dt>
+              <dd class="cv__skill-items">
+                {group.items.map((item) => <span class="chip">{item}</span>)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      {cv.education.length > 0 && (
+        <section class="cv__section">
+          <h2 class="cv__section-title">Education</h2>
+          <ol class="cv__roles" role="list">
+            {cv.education.map((entry) => (
+              <li class="cv__role">
+                <div class="cv__role-head">
+                  <h3 class="cv__role-title">{entry.title}</h3>
+                  <p class="cv__role-org">{entry.org}</p>
+                  <p class="cv__role-when">
+                    <span>{entry.period}</span>
+                    {entry.location && <span class="muted"> · {entry.location}</span>}
+                  </p>
+                </div>
+                {entry.points.length > 0 && (
+                  <ul class="cv__points" role="list">
+                    {entry.points.map((point) => <li>{point}</li>)}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+    </article>
+  </main>
+</Base>
+
+<style>
+  .cv {
+    width: 100%;
+    padding-block: clamp(2.25rem, 5vw, 3.75rem) 1rem;
+  }
+
+  .cv__name {
+    margin-top: 0.85rem;
+    font-size: var(--size-2xl);
+    letter-spacing: -0.03em;
+  }
+
+  .cv__headline {
+    margin-top: 0.85rem;
+    color: var(--muted);
+    font-size: var(--size-lg);
+    line-height: 1.45;
+  }
+
+  .cv__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.5rem;
+    margin-top: 1.5rem;
+  }
+
+  .cv__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .cv__section {
+    margin-top: clamp(2rem, 4vw, 3rem);
+  }
+
+  .cv__section-title {
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--line);
+    color: var(--accent-bg);
+    font-size: var(--size-base);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .cv__prose {
+    margin-top: 1rem;
+    line-height: 1.7;
+  }
+
+  .cv__prose p + p {
+    margin-top: 0.75rem;
+  }
+
+  .cv__roles,
+  .cv__projects {
+    margin: 1.25rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .cv__role + .cv__role,
+  .cv__project + .cv__project {
+    margin-top: 1.75rem;
+  }
+
+  .cv__role-head {
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  .cv__role-title {
+    font-size: var(--size-base);
+  }
+
+  .cv__role-org {
+    color: var(--text);
+  }
+
+  .cv__role-org a {
+    color: var(--zm-blue);
+    text-decoration: underline;
+    text-decoration-color: rgb(91 194 231 / 0.45);
+    text-underline-offset: 0.2em;
+  }
+
+  .cv__role-when {
+    color: var(--muted);
+    font-size: var(--size-sm);
+  }
+
+  .cv__role-summary {
+    margin-top: 0.5rem;
+    color: var(--muted);
+  }
+
+  .cv__points {
+    margin: 0.6rem 0 0;
+    padding-left: 1.15rem;
+    list-style: disc;
+    line-height: 1.6;
+  }
+
+  .cv__points li + li {
+    margin-top: 0.3rem;
+  }
+
+  .cv__tags,
+  .cv__skill-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0.7rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .cv__project-name {
+    color: var(--zm-blue);
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-color: rgb(91 194 231 / 0.45);
+    text-underline-offset: 0.2em;
+  }
+
+  .cv__project-summary {
+    margin-top: 0.3rem;
+    color: var(--muted);
+  }
+
+  .cv__skills {
+    display: grid;
+    gap: 0.9rem;
+    margin: 1.25rem 0 0;
+  }
+
+  .cv__skill-group {
+    display: grid;
+    grid-template-columns: minmax(7rem, max-content) 1fr;
+    gap: 0.5rem 1.5rem;
+    align-items: baseline;
+  }
+
+  .cv__skill-label {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: var(--size-sm);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .cv__skill-items {
+    margin: 0;
+  }
+
+  @media (max-width: 40rem) {
+    .cv__skill-group {
+      grid-template-columns: 1fr;
+      gap: 0.4rem;
+    }
+  }
+</style>
+
+<style is:global>
+  @media print {
+    :root {
+      --bg: #fff;
+      --bg-deep: #fff;
+      --surface: #fff;
+      --surface-2: #f4f4f5;
+      --text: #111;
+      --muted: #444;
+      --line: #d4d4d8;
+      --host-bg: #111;
+      --host-fg: #fff;
+      --path-bg: #333;
+      --path-fg: #fff;
+      --cwd-bg: #555;
+      --cwd-fg: #fff;
+      --repo-bg: #333;
+      --repo-fg: #fff;
+      --accent-bg: #111;
+      --accent-fg: #fff;
+      --alert-bg: #111;
+      --alert-fg: #fff;
+    }
+
+    body {
+      background: #fff !important;
+      color: #111;
+      font-size: 10.5pt;
+    }
+
+    .site-header,
+    .skip-link,
+    .cv__print {
+      display: none !important;
+    }
+
+    .wrap {
+      padding-inline: 0;
+    }
+
+    a {
+      color: #111 !important;
+    }
+
+    .seg {
+      margin-left: 0;
+      padding: 0 0.5rem 0 0;
+      background: none !important;
+      color: #111 !important;
+      clip-path: none;
+    }
+
+    .chip {
+      border-color: #d4d4d8;
+      background: none;
+      color: #333;
+    }
+
+    .cv__section {
+      break-inside: avoid;
+    }
+
+    .cv__role,
+    .cv__project {
+      break-inside: avoid;
+    }
+  }
+</style>

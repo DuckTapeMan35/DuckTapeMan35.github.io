@@ -12,7 +12,7 @@ const recentPosts = posts.slice(0, 3);
 <Base>
   <PromptBar />
 
-  <main id="main" class="wrap">
+  <main id="main" class="wrap wrap--center">
     <section id="projects" class="section" aria-labelledby="projects-title">
       <div class="section-head">
         <div>
@@ -21,7 +21,7 @@ const recentPosts = posts.slice(0, 3);
         </div>
       </div>
 
-      <div class="card-grid">
+      <div class="card-grid card-grid--projects">
         {projects.map((project) => <ProjectCard project={project} />)}
       </div>
     </section>
@@ -43,7 +43,7 @@ const recentPosts = posts.slice(0, 3);
 
       {
         recentPosts.length > 0 ? (
-          <div class="card-grid">
+          <div class="card-grid card-grid--posts">
             {recentPosts.map((post) => <PostCard post={post} />)}
           </div>
         ) : (

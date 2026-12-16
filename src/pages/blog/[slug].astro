@@ -2,7 +2,7 @@
 import Base from '../../layouts/Base.astro';
 import PromptBar from '../../components/PromptBar.astro';
 import { posts } from '../../data/posts';
-import type { Post } from '../../data/posts';
+import { formatPostDate, posts } from '../../data/posts';
 import { renderD2Blocks } from '../../lib/d2';
 
 export function getStaticPaths() {
@@ -33,8 +33,10 @@ const description = post.description || `A blog post by DuckTapeMan35: ${post.ti
 
         <div class="post__meta">
           <div class="segbar">
-            <time class="seg seg--host" datetime={post.date}>{post.date}</time>
-            <span class="seg seg--muted">norg</span>
+            <time class="seg seg--host" datetime={post.date}>
+              {formatPostDate(post.date)}
+            </time>
+            <span class="seg seg--muted">{post.readingMinutes} min read</span>
           </div>
 
           {
