@@ -1,0 +1,149 @@
+---
+import Base from '../../layouts/Base.astro';
+import PromptBar from '../../components/PromptBar.astro';
+import { posts } from '../../data/posts';
+import type { Post } from '../../data/posts';
+import { renderD2Blocks } from '../../lib/d2';
+
+export function getStaticPaths() {
+  return posts.map((post) => ({
+    params: { slug: post.slug },
+    props: { post },
+  }));
+}
+
+interface Props {
+  post: Post;
+}
+
+const { post } = Astro.props;
+const html = await renderD2Blocks(post.html, post.source);
+const description = post.description || `A blog post by DuckTapeMan35: ${post.title}.`;
+---
+
+<Base title={`${post.title} — DuckTapeMan35`} description={description} type="article">
+  <PromptBar />
+
+  <main id="main" class="wrap">
+    <article class="post">
+      <header class="post__header">
+        <p class="eyebrow">Blog</p>
+        <h1 class="post__title">{post.title}</h1>
+        {post.description && <p class="post__lead">{post.description}</p>}
+
+        <div class="post__meta">
+          <div class="segbar">
+            <time class="seg seg--host" datetime={post.date}>{post.date}</time>
+            <span class="seg seg--muted">norg</span>
+          </div>
+
+          {
+            post.tags.length > 0 && (
+              <ul class="post__tags" role="list" aria-label="Tags">
+                {post.tags.map((tag) => <li class="chip">{tag}</li>)}
+              </ul>
+            )
+          }
+        </div>
+      </header>
+
+      <div class="prose" set:html={html} />
+
+      <footer class="post__footer">
+        <a class="btn" href="/blog/">
+          <span aria-hidden="true">←</span> All posts
+        </a>
+      </footer>
+    </article>
+  </main>
+  <dialog class="d2-lightbox" aria-label="Enlarged diagram">
+    <div class="d2-lightbox__stage" data-zoom="fit"></div>
+  </dialog>
+</Base>
+
+<style>
+  .post {
+    width: 100%;
+    margin-inline: 0;
+    padding-block: clamp(2.25rem, 5vw, 3.75rem) 1rem;
+  }
+
+  .post__title {
+    margin-top: 0.85rem;
+    font-size: var(--size-2xl);
+    letter-spacing: -0.03em;
+  }
+
+  .post__lead {
+    margin-top: 1rem;
+    color: var(--muted);
+    font-size: var(--size-lg);
+    line-height: 1.5;
+  }
+
+  .post__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+  }
+
+  .post__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .post__footer {
+    margin-top: 2.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--line);
+  }
+</style>
+
+<script>
+  const dialog = document.querySelector('.d2-lightbox')
+  const stage = dialog && dialog.querySelector('.d2-lightbox__stage')
+
+  if (dialog && stage) {
+    let home = null
+
+    // Any diagram on the page opens the overlay.
+    document.addEventListener('click', (event) => {
+      const target = event.target
+      if (!(target instanceof Element)) return
+
+      const button = target.closest('.d2-diagram__open')
+      if (!button) return
+
+      const svg = button.querySelector('svg')
+      if (!svg) return
+
+      // Remember where it lives so it can go back on close.
+      home = { parent: button, next: svg.nextSibling }
+      stage.dataset.zoom = 'fit'
+      stage.replaceChildren(svg)
+      dialog.showModal()
+    })
+
+    // Click the diagram to switch between fit-to-screen and 1:1 with scroll.
+    stage.addEventListener('click', () => {
+      stage.dataset.zoom = stage.dataset.zoom === 'full' ? 'fit' : 'full'
+    })
+
+    // Click outside the diagram to close. Esc is handled by the browser.
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) dialog.close()
+    })
+
+    dialog.addEventListener('close', () => {
+      const svg = stage.querySelector('svg')
+      if (svg && home) home.parent.insertBefore(svg, home.next)
+      home = null
+    })
+  }
+</script>

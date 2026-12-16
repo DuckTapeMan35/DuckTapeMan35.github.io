@@ -1,0 +1,1220 @@
+@document.meta
+title: Graph based window management
+description: How using good data representation leads to flexibility and performance
+date: 2026-12-16
+tags: [
+  norg
+  astro
+]
+@end
+
+* Window management
+
+  The job of a window manager is to place windows (which for the purposes of this discussion also includes things such as bars, splash screens etc) on a screen at certain positions and sizes. What this implies is that the window manager somehow tracks the logical relations of windows.
+
+  This logical relation is called a *layout*, so how are layouts usually expressed in code?
+
+** Stack, Matrix, Tree
+
+   Broadly speaking most window managers use of these three to track the state of the layout, for instance, i3wm uses a tree where nodes can be windows or containers and nodes share space equally within their parent, container, node.
+
+   Let's take a look at the simplest of these for a moment, the stack.
+
+*** Stack
+
+    In a stack layout it is customary for the head of the stack to be the master window, meaning, it takes a bigger percentage of the screen and the others share the rest.
+
+    An example of such a stack could be something such as:
+
+@code zig
+const std = @import("std");
+
+const Window = struct {
+    id: u32,
+    title: []const u8,
+};
+
+const WindowStack = struct {
+    allocator: std.mem.Allocator,
+    windows: std.ArrayList(Window),
+
+    pub fn init(allocator: std.mem.Allocator) WindowStack {
+        return .{
+            .allocator = allocator,
+            .windows = .empty,
+        };
+    }
+
+    pub fn deinit(self: *WindowStack) void {
+        self.windows.deinit(self.allocator);
+    }
+
+    pub fn push(self: *WindowStack, window: Window) !void {
+        try self.windows.append(self.allocator, window);
+    }
+
+    pub fn pop(self: *WindowStack) ?Window {
+        return self.windows.pop();
+    }
+
+    pub fn peek(self: *const WindowStack) ?Window {
+        if (self.windows.items.len == 0) return null;
+        return self.windows.items[self.windows.items.len - 1];
+    }
+
+    pub fn raise(self: *WindowStack, id: u32) void {
+        for (self.windows.items, 0..) |window, i| {
+            if (window.id == id) {
+                const selected = self.windows.orderedRemove(i);
+                self.windows.append(self.allocator, selected) catch return;
+                return;
+            }
+        }
+    }
+
+    pub fn remove(self: *WindowStack, id: u32) ?Window {
+        for (self.windows.items, 0..) |window, i| {
+            if (window.id == id) {
+                return self.windows.orderedRemove(i);
+            }
+        }
+        return null;
+    }
+};
+@end
+
+
+*** The issue
+    Now, an attentive reader may have found something strange with this: this layout is extremely specific.
+
+    For instance it is possible to have windows in a configurations such as:
+
+@code d2
+screen: {
+  label: "SCREEN"
+  grid-columns: 2
+style.stroke: "#5a6380"
+
+  master: {
+    label: "MASTER\n50%"
+    style.fill: "#4a90d9"
+    style.font-color: "#eceff4"
+    style.stroke: "#2f6fa8"
+  }
+
+  stack: {
+    label: "STACK\n50%"
+    direction: down
+    style.stroke: "#5a6380"
+
+    window2: {
+      label: "Window 2\n25%"
+      style.fill: "#1e3555"
+      style.font-color: "#eceff4"
+      style.stroke: "#1e2740"
+    }
+
+    window3: {
+      label: "Window 3\n25%"
+      style.fill: "#5a6380"
+      style.font-color: "#eceff4"
+      style.stroke: "#1e3555"
+    }
+  }
+}
+    @end
+
+    but it cannot represent a layout such as:
+
+@code d2
+screen: {
+  label: "SCREEN"
+  grid-columns: 2
+  style.stroke: "#5a6380"
+
+  window1: {
+    label: "Window 1\n25%"
+    style.fill: "#1e3555"
+    style.font-color: "#eceff4"
+    style.stroke: "#1e2740"
+  }
+
+  window2: {
+    label: "Window 2\n25%"
+    style.fill: "#1e3555"
+    style.font-color: "#eceff4"
+    style.stroke: "#1e2740"
+  }
+
+  window3: {
+    label: "Window 3\n25%"
+    style.fill: "#1e3555"
+    style.font-color: "#eceff4"
+    style.stroke: "#1e2740"
+  }
+
+  window4: {
+    label: "Window 4\n25%"
+    style.fill: "#1e3555"
+    style.font-color: "#eceff4"
+    style.stroke: "#1e2740"
+  }
+}
+@end
+
+    Which is perfectly representable with a matrix, that then cannot represent the previous layout.
+
+    So how do we solve this pickle? The answer is normally trees which *can* represent any recursive or guillotine partition of space, but not every arbitrary partition. A pinwheel layout has no full horizontal or vertical cut, so no tree of splits can produce it.
+
+    Furthermore a tree can represent the final rectangles, but it cannot represent cross-branch relationships such as two rows sharing the same column divider without duplicating that state in separate branches.
+
+    The grid the previous imaged showed is actually an example of this, one can perfectly move focus and cut the space to get to the desired layout but one cannot define a *grid* from a tree such that a window opened from anywhere always produces a grid. The actual solution are *constraint graphs*.
+
+** Constraint graphs
+
+   Put simply we don't think of windows as being inside containers, we don't think of windows as being in a stack, we don't think of windows as sizes and positions.
+
+   We think of windows as having logical relations between each other. We think this window is left of this other window, or these 5 windows are in a grid or these two windows have the same width. This is what a constraint graph is. The grid previously illustrated becomes `grid(W1, W2, W3, W4)`, which really is syntatic sugar for saying that `W1` if left of `W3` and above `W2` and `W3` is right of `W1` and above `W4` and so on and so forth.
+
+   The point here is that a constraint graph can degenerate into any of the commonly used data structures for representing layouts, as well as many others. It is both closer to how we really think of layouts *and* more flexible.
+
+   So why is it not used?
+
+*** The complications
+
+    Really constraint graphs aren't easy to work with. Graphs in general aren't and constraint ones are even harder. A window manager that implements one or two layouts has no real reason to build all the infrastructure needed to work with graphs that we will discuss later on.
+
+    It's also true that graphs are slower than a specialized data structure for the layout you want to implement, but, as we will see later, the bottleneck is actually not around computing a layout but on actually applying it which we will use to our advantage.
+
+** Duckwm
+
+   So let's get to the meat and potatoes of this with a real implementation shall we? This is the graph data structure duckwm uses.
+
+@code zig
+pub const Node = struct {
+    content: NodeContent,
+    owner_graph: ?*Graph = null,
+    preview_window: ?types.WindowHandle = null,
+    urgent: bool = false,
+    hidden: bool = false,
+    wants_fullscreen: bool = false,
+
+    x: i32 = 0,
+    y: i32 = 0,
+    width: u32 = 0,
+    height: u32 = 0,
+    floating: bool = false,
+
+    constraints: std.ArrayListUnmanaged(Constraint),
+
+    border_color_focused: ?u32 = null,
+    border_color_unfocused: ?u32 = null,
+    border_color_top: ?u32 = null,
+    border_color_bottom: ?u32 = null,
+    border_color_left: ?u32 = null,
+    border_color_right: ?u32 = null,
+    /// The border side drawn in the WM's indicator color, if any.
+    indicator_side: ?types.Side = null,
+    /// Where to blur behind it, if not the WM's default.
+    blur: ?types.Blur = null,
+    /// Its shadow, if not the WM's (too big for a field entry: set_shadow).
+    shadow: ?types.ShadowSetting = null,
+
+    on_remove: ?ReparentStrategy = null,
+    dead: bool = false,
+    parked_term: ?*Node = null,
+    focus_serial: u64 = 0,
+    /// A container named by a layout (protocol.Ref.key): duckwm creates it
+    /// when a layout first mentions the key, and destroys it once one doesn't.
+    key: ?u32 = null,
+    name: []const u8 = "",
+
+    info: types.WindowInfo = .{},
+
+    // various useful functions here
+}
+
+pub const Graph = struct {
+    id: GraphId = .{ .level = 0, .number = 0 },
+    output: u32 = 0,
+    nodes: std.ArrayListUnmanaged(*Node) = .empty,
+    focus_edges: std.ArrayListUnmanaged(FocusEdge) = .empty,
+    active_workspace: usize = 0,
+    gap_inner_h: u32 = 0,
+    gap_inner_v: u32 = 0,
+    gap_outer_h: u32 = 0,
+    gap_outer_v: u32 = 0,
+    /// A group's outline, overriding the WM-wide one (width 0: none).
+    outline_width: ?u32 = null,
+    outline_color: ?u32 = null,
+    pan_x: i32 = 0,
+    pan_y: i32 = 0,
+    work_x: i32 = 0,
+    work_y: i32 = 0,
+    resolved: bool = false,
+    zoom: f64 = 1.0,
+    pan_disabled: bool = false,
+    fullscreen_node: ?*Node = null,
+    fullscreen_saved_x: i32 = 0,
+    fullscreen_saved_y: i32 = 0,
+    fullscreen_saved_w: u32 = 0,
+    fullscreen_saved_h: u32 = 0,
+    virtual_width: u32 = 0,
+    virtual_height: u32 = 0,
+    lock_horizontal_resize: bool = false,
+    lock_vertical_resize: bool = false,
+    parent_node: ?*Node = null,
+    arranger: ?types.Callback = null,
+    arranger_index: i32 = 0,
+    arranger_name: []const u8 = "",
+    /// The arranger's state (an encoded protocol.Value; empty: none yet).
+    arranger_state: []const u8 = "",
+    is_group: bool = false,
+    /// The size a group's arranger last laid it out for (to tell when it must again).
+    arranged_w: u32 = 0,
+    arranged_h: u32 = 0,
+    preview_bg: ?u32 = null,
+    preview_win_bg: ?u32 = null,
+    preview_border: ?u32 = null,
+    preview_text: ?u32 = null,
+    preview_font_buf: [256]u8 = undefined,
+    preview_font_len: ?usize = null,
+    on_node_free: ?*const fn (*anyopaque, *Node) void = null,
+    on_node_free_ctx: *anyopaque = undefined,
+    journal: ?*Journal = null,
+    allocator: std.mem.Allocator,
+
+    // more functions here
+}
+@end
+
+   Ok, so far so good I think. I mean there are various things here that don't make that much sense without more context such as `journal` and `preview_*`, but you can get a sense for what we're doing here. It should become clear as we look at the solver and an actual example of a graph, so lets use this one as an example:
+
+   @code d2
+vars: {
+  d2-config: {
+    layout-engine: tala
+  }
+}
+
+A: "A" {
+  top: 0
+  left: 100
+  style.fill: "#111827"
+  style.stroke: "#2e3852"
+  style.font-color: "#d4d6e0"
+}
+
+B: "B" {
+  top: 0
+  left: 350
+  style.fill: "#111827"
+  style.stroke: "#2e3852"
+  style.font-color: "#d4d6e0"
+}
+
+C: "C" {
+  top: 180
+  left: 100
+  style.fill: "#111827"
+  style.stroke: "#2e3852"
+  style.font-color: "#d4d6e0"
+}
+
+D: "D" {
+  top: 180
+  left: 350
+  style.fill: "#111827"
+  style.stroke: "#2e3852"
+  style.font-color: "#d4d6e0"
+}
+
+A -> B: "A.x + A.w = B.x" {
+  style.font-size: 11
+}
+B -> D: "B.y + B.h = D.y" {
+  style.font-size: 11
+}
+D -> C: "D.x = C.x + C.w" {
+  style.font-size: 11
+}
+C -> A: "C.y = A.y + A.h" {
+  style.font-size: 11
+}
+@end
+
+   (For the equal 2×2 case, the equations B.x = W/2 and C.y = H/2 are added as well. Without them, the solver has free variables and will not automatically choose a 50/50 split.)
+
+   To be extremely specific the solver isn't a real constraint graph solver, it is a *weighted linear equality constraint solver*, because it doesn't solve inequalities and disjunctions which we don't really need for windows.
+
+   And here it is in all its unadulterated... well, I'd say glory but lets be frank at first it looks like utter giberish.
+
+@code zig
+const std = @import("std");
+const graph_mod = @import("graph");
+const Node = graph_mod.Node;
+const Graph = graph_mod.Graph;
+
+// Variables: each node has 4 vars: x=0, y=1, w=2, h=3
+// var_id = node_idx * 4 + field
+pub inline fn var_x(i: usize) usize {
+    return i * 4 + 0;
+}
+pub inline fn var_y(i: usize) usize {
+    return i * 4 + 1;
+}
+pub inline fn var_w(i: usize) usize {
+    return i * 4 + 2;
+}
+pub inline fn var_h(i: usize) usize {
+    return i * 4 + 3;
+}
+
+// An equation: sum(coeffs[i] * vars[i]) = rhs
+pub const Equation = struct {
+    vars: [8]u32,
+    coeffs: [8]f64,
+    n: u8,
+    rhs: f64,
+    weight: f64, // 0 = required (hard), >0 = soft
+};
+
+pub const REQUIRED: f64 = 0.0;
+pub const STRONG: f64 = 1e4;
+pub const MEDIUM: f64 = 1e2;
+pub const WEAK: f64 = 1.0;
+
+pub const Solver = struct {
+    allocator: std.mem.Allocator,
+    n_vars: usize,
+    equations: std.ArrayListUnmanaged(Equation),
+    // current values — used as initial guess and for underdetermined systems
+    vals: []f64,
+
+    pub fn init(allocator: std.mem.Allocator, n_vars: usize) !Solver {
+        const vals = try allocator.alloc(f64, n_vars);
+        @memset(vals, 0);
+        return .{
+            .allocator = allocator,
+            .n_vars = n_vars,
+            .equations = .empty,
+            .vals = vals,
+        };
+    }
+
+    pub fn deinit(self: *Solver) void {
+        self.equations.deinit(self.allocator);
+        self.allocator.free(self.vals);
+    }
+
+    pub fn reset(self: *Solver) void {
+        self.equations.clearRetainingCapacity();
+    }
+
+    pub fn add(self: *Solver, eq: Equation) !void {
+        try self.equations.append(self.allocator, eq);
+    }
+
+    pub fn add_fixed(self: *Solver, v: usize, val: f64, weight: f64) !void {
+        try self.add(.{
+            .vars = [8]u32{ @intCast(v), 0, 0, 0, 0, 0, 0, 0 },
+            .coeffs = [8]f64{ 1.0, 0, 0, 0, 0, 0, 0, 0 },
+            .n = 1,
+            .rhs = val,
+            .weight = weight,
+        });
+    }
+
+    pub fn add_diff(self: *Solver, va: usize, vb: usize, rhs: f64, weight: f64) !void {
+        try self.add(.{
+            .vars = [8]u32{ @intCast(va), @intCast(vb), 0, 0, 0, 0, 0, 0 },
+            .coeffs = [8]f64{ 1.0, -1.0, 0, 0, 0, 0, 0, 0 },
+            .n = 2,
+            .rhs = rhs,
+            .weight = weight,
+        });
+    }
+
+    pub fn solve(self: *Solver) !void {
+        try solve_scc(self);
+    }
+};
+
+// ----------------------------------------------------------------
+// Step 1: build variable->equation adjacency
+// ----------------------------------------------------------------
+fn build_adjacency(
+    s: *Solver,
+    // out: for each var, list of equation indices that contain it
+    var_to_eqs: []std.ArrayListUnmanaged(u32),
+) !void {
+    for (s.equations.items, 0..) |eq, ei| {
+        for (0..eq.n) |k| {
+            const v = eq.vars[k];
+            try var_to_eqs[v].append(s.allocator, @intCast(ei));
+        }
+    }
+}
+
+// ----------------------------------------------------------------
+// Step 2: Tarjan's SCC on the variable graph
+// Edge v->u exists if they share an equation (mutual dependency)
+// ----------------------------------------------------------------
+const TarjanState = struct {
+    index: []i32, // -1 = unvisited
+    lowlink: []i32,
+    on_stack: []bool,
+    stack: std.ArrayListUnmanaged(u32),
+    scc_id: []i32, // which SCC each var belongs to
+    n_sccs: u32,
+    counter: i32,
+};
+
+fn tarjan_visit(
+    v: u32,
+    ts: *TarjanState,
+    var_to_eqs: []std.ArrayListUnmanaged(u32),
+    eqs: []Equation,
+    allocator: std.mem.Allocator,
+) !void {
+    ts.index[v] = ts.counter;
+    ts.lowlink[v] = ts.counter;
+    ts.counter += 1;
+    try ts.stack.append(allocator, v);
+    ts.on_stack[v] = true;
+
+    // For each equation containing v, visit all other vars in that equation
+    for (var_to_eqs[v].items) |ei| {
+        const eq = eqs[ei];
+        for (0..eq.n) |k| {
+            const u = eq.vars[k];
+            if (u == v) continue;
+            if (ts.index[u] == -1) {
+                try tarjan_visit(u, ts, var_to_eqs, eqs, allocator);
+                ts.lowlink[v] = @min(ts.lowlink[v], ts.lowlink[u]);
+            } else if (ts.on_stack[u]) {
+                ts.lowlink[v] = @min(ts.lowlink[v], ts.index[u]);
+            }
+        }
+    }
+
+    // Root of SCC
+    if (ts.lowlink[v] == ts.index[v]) {
+        while (true) {
+            const u = ts.stack.pop().?;
+            ts.on_stack[u] = false;
+            ts.scc_id[u] = @intCast(ts.n_sccs);
+            if (u == v) break;
+        }
+        ts.n_sccs += 1;
+    }
+}
+
+// ----------------------------------------------------------------
+// Step 3: solve one SCC using Gaussian elimination with
+// partial pivoting. Underdetermined systems get regularization
+// (keep current value).
+// ----------------------------------------------------------------
+fn solve_scc_system(
+    vars: []u32, // variable indices in this SCC
+    eqs: []Equation, // equations involving only these vars (collected by caller)
+    vals: []f64, // in/out: current values, updated in place
+    allocator: std.mem.Allocator,
+) !void {
+    const n = vars.len;
+    if (n == 0) return;
+
+    // Build local index: global var -> local index
+    var local_idx = std.AutoHashMapUnmanaged(u32, usize){};
+    defer local_idx.deinit(allocator);
+    for (vars, 0..) |v, i| try local_idx.put(allocator, v, i);
+
+    // Augmented matrix [A | b], rows = equations + regularization
+    const n_eqs = eqs.len + n; // +n for regularization rows
+    const matrix = try allocator.alloc(f64, n_eqs * (n + 1));
+    defer allocator.free(matrix);
+    @memset(matrix, 0);
+
+    // Fill equation rows
+    for (eqs, 0..) |eq, row| {
+        const w = if (eq.weight == REQUIRED) 1e8 else eq.weight;
+        for (0..eq.n) |k| {
+            const local = local_idx.get(eq.vars[k]) orelse continue;
+            matrix[row * (n + 1) + local] += eq.coeffs[k] * w;
+        }
+        matrix[row * (n + 1) + n] = eq.rhs * w;
+    }
+
+    // Regularization rows: prefer current value (very weak)
+    for (0..n) |i| {
+        const row = eqs.len + i;
+        matrix[row * (n + 1) + i] = 1e-6;
+        matrix[row * (n + 1) + n] = vals[vars[i]] * 1e-6;
+    }
+
+    // Normal equations: AtA x = Atb  (since system is overdetermined)
+    const AtA = try allocator.alloc(f64, n * n);
+    defer allocator.free(AtA);
+    const Atb = try allocator.alloc(f64, n);
+    defer allocator.free(Atb);
+    @memset(AtA, 0);
+    @memset(Atb, 0);
+
+    for (0..n_eqs) |row| {
+        for (0..n) |j| {
+            const aij = matrix[row * (n + 1) + j];
+            if (aij == 0) continue;
+            Atb[j] += aij * matrix[row * (n + 1) + n];
+            for (0..n) |k| {
+                AtA[j * n + k] += aij * matrix[row * (n + 1) + k];
+            }
+        }
+    }
+
+    // Gaussian elimination with partial pivoting on AtA x = Atb
+    const aug = try allocator.alloc(f64, n * (n + 1));
+    defer allocator.free(aug);
+    for (0..n) |i| {
+        for (0..n) |j| aug[i * (n + 1) + j] = AtA[i * n + j];
+        aug[i * (n + 1) + n] = Atb[i];
+    }
+
+    for (0..n) |col| {
+        // Find pivot
+        var max_val: f64 = @abs(aug[col * (n + 1) + col]);
+        var max_row: usize = col;
+        for (col + 1..n) |row| {
+            const v = @abs(aug[row * (n + 1) + col]);
+            if (v > max_val) {
+                max_val = v;
+                max_row = row;
+            }
+        }
+        if (max_val < 1e-12) continue; // singular, skip
+
+        // Swap rows
+        if (max_row != col) {
+            for (0..n + 1) |j| {
+                const tmp = aug[col * (n + 1) + j];
+                aug[col * (n + 1) + j] = aug[max_row * (n + 1) + j];
+                aug[max_row * (n + 1) + j] = tmp;
+            }
+        }
+
+        // Eliminate
+        const pivot = aug[col * (n + 1) + col];
+        for (col + 1..n) |row| {
+            const factor = aug[row * (n + 1) + col] / pivot;
+            for (col..n + 1) |j| {
+                aug[row * (n + 1) + j] -= factor * aug[col * (n + 1) + j];
+            }
+        }
+    }
+
+    // Back substitution
+    const x = try allocator.alloc(f64, n);
+    defer allocator.free(x);
+    @memset(x, 0);
+
+    var i: usize = n;
+    while (i > 0) {
+        i -= 1;
+        if (@abs(aug[i * (n + 1) + i]) < 1e-12) {
+            x[i] = vals[vars[i]]; // underdetermined: keep current
+            continue;
+        }
+        var sum: f64 = aug[i * (n + 1) + n];
+        for (i + 1..n) |j| sum -= aug[i * (n + 1) + j] * x[j];
+        x[i] = sum / aug[i * (n + 1) + i];
+    }
+
+    for (0..n) |k| vals[vars[k]] = x[k];
+}
+
+// ----------------------------------------------------------------
+// Step 4: topological propagation for DAG nodes (trivial SCCs)
+// ----------------------------------------------------------------
+fn propagate_dag(
+    scc_order: []u32, // SCCs in reverse topological order
+    scc_vars: [][]u32, // vars in each SCC
+    var_to_eqs: []std.ArrayListUnmanaged(u32),
+    eqs: []Equation,
+    scc_id: []i32,
+    vals: []f64,
+) void {
+    for (scc_order) |scc| {
+        const vars = scc_vars[scc];
+        if (vars.len != 1) continue; // handled by SCC solver
+
+        const v = vars[0];
+        // Apply all equations where this is the only unknown
+        for (var_to_eqs[v].items) |ei| {
+            const eq = eqs[ei];
+            // Check if all other vars in this equation are in already-solved SCCs
+            var all_solved = true;
+            var sum: f64 = eq.rhs;
+            var self_coeff: f64 = 0;
+            for (0..eq.n) |k| {
+                const u = eq.vars[k];
+                if (u == v) {
+                    self_coeff = eq.coeffs[k];
+                    continue;
+                }
+                // Is u in a different SCC that has already been processed?
+                // (in reverse topo order, later SCCs are processed first)
+                if (scc_id[u] == scc_id[v]) {
+                    all_solved = false;
+                    break;
+                }
+                sum -= eq.coeffs[k] * vals[u];
+            }
+            if (!all_solved or @abs(self_coeff) < 1e-12) continue;
+            const w = if (eq.weight == REQUIRED) 1e8 else eq.weight;
+            _ = w; // weight doesn't affect correctness for DAG nodes
+            vals[v] = sum / self_coeff;
+            break; // first applicable equation wins; others are redundant or soft
+        }
+    }
+}
+
+// ----------------------------------------------------------------
+// Main entry point
+// ----------------------------------------------------------------
+fn solve_scc(s: *Solver) !void {
+    const n = s.n_vars;
+    if (n == 0) return;
+
+    // Build var->equation adjacency
+    const var_to_eqs = try s.allocator.alloc(std.ArrayListUnmanaged(u32), n);
+    defer {
+        for (var_to_eqs) |*l| l.deinit(s.allocator);
+        s.allocator.free(var_to_eqs);
+    }
+    for (var_to_eqs) |*l| l.* = .empty;
+    try build_adjacency(s, var_to_eqs);
+
+    // Tarjan's SCC
+    var ts = TarjanState{
+        .index = try s.allocator.alloc(i32, n),
+        .lowlink = try s.allocator.alloc(i32, n),
+        .on_stack = try s.allocator.alloc(bool, n),
+        .stack = .empty,
+        .scc_id = try s.allocator.alloc(i32, n),
+        .n_sccs = 0,
+        .counter = 0,
+    };
+    defer {
+        s.allocator.free(ts.index);
+        s.allocator.free(ts.lowlink);
+        s.allocator.free(ts.on_stack);
+        ts.stack.deinit(s.allocator);
+        s.allocator.free(ts.scc_id);
+    }
+    @memset(ts.index, -1);
+    @memset(ts.lowlink, 0);
+    @memset(ts.on_stack, false);
+    @memset(ts.scc_id, -1);
+
+    for (0..n) |v| {
+        if (ts.index[v] == -1) {
+            try tarjan_visit(@intCast(v), &ts, var_to_eqs, s.equations.items, s.allocator);
+        }
+    }
+
+    const n_sccs = ts.n_sccs;
+
+    // Group vars by SCC
+    const scc_sizes = try s.allocator.alloc(usize, n_sccs);
+    defer s.allocator.free(scc_sizes);
+    @memset(scc_sizes, 0);
+    for (0..n) |v| scc_sizes[@intCast(ts.scc_id[v])] += 1;
+
+    const scc_vars = try s.allocator.alloc([]u32, n_sccs);
+    defer {
+        for (scc_vars) |sv| s.allocator.free(sv);
+        s.allocator.free(scc_vars);
+    }
+    for (0..n_sccs) |i| scc_vars[i] = try s.allocator.alloc(u32, scc_sizes[i]);
+
+    const scc_fill = try s.allocator.alloc(usize, n_sccs);
+    defer s.allocator.free(scc_fill);
+    @memset(scc_fill, 0);
+    for (0..n) |v| {
+        const scc: usize = @intCast(ts.scc_id[v]);
+        scc_vars[scc][scc_fill[scc]] = @intCast(v);
+        scc_fill[scc] += 1;
+    }
+
+    // Tarjan produces SCCs in reverse topological order already
+    // so we process them 0..n_sccs in order
+    for (0..n_sccs) |scc| {
+        const vars = scc_vars[scc];
+
+        if (vars.len == 1) {
+            // DAG node: find equations where all other vars are solved
+            const v = vars[0];
+            // Collect applicable equations
+            var best_eq: ?Equation = null;
+            var best_weight: f64 = -1;
+            for (var_to_eqs[v].items) |ei| {
+                const eq = s.equations.items[ei];
+                var all_external = true;
+                for (0..eq.n) |k| {
+                    const u = eq.vars[k];
+                    if (u == v) continue;
+                    if (ts.scc_id[u] == @as(i32, @intCast(scc))) {
+                        all_external = false;
+                        break;
+                    }
+                    // Must be in an already-processed SCC (lower index in Tarjan order)
+                    if (ts.scc_id[u] > @as(i32, @intCast(scc))) {
+                        all_external = false;
+                        break;
+                    }
+                }
+                if (!all_external) continue;
+                // Find the self coefficient
+                var has_self = false;
+                for (0..eq.n) |k| {
+                    if (eq.vars[k] == v) {
+                        has_self = true;
+                        break;
+                    }
+                }
+                if (!has_self) continue;
+                const ew = if (eq.weight == REQUIRED) 1e8 else eq.weight;
+                if (ew > best_weight) {
+                    best_weight = ew;
+                    best_eq = eq;
+                }
+            }
+            if (best_eq) |eq| {
+                var sum: f64 = eq.rhs;
+                var self_coeff: f64 = 0;
+                for (0..eq.n) |k| {
+                    const u = eq.vars[k];
+                    if (u == v) {
+                        self_coeff = eq.coeffs[k];
+                        continue;
+                    }
+                    sum -= eq.coeffs[k] * s.vals[u];
+                }
+                if (@abs(self_coeff) > 1e-12) s.vals[v] = sum / self_coeff;
+            }
+        } else {
+            // True SCC: collect all equations internal to this SCC
+            var scc_set = std.AutoHashMapUnmanaged(u32, void){};
+            defer scc_set.deinit(s.allocator);
+            for (vars) |v| try scc_set.put(s.allocator, v, {});
+
+            var scc_eqs: std.ArrayListUnmanaged(Equation) = .empty;
+            defer scc_eqs.deinit(s.allocator);
+
+            var seen_eqs = std.AutoHashMapUnmanaged(u32, void){};
+            defer seen_eqs.deinit(s.allocator);
+
+            for (vars) |v| {
+                for (var_to_eqs[v].items) |ei| {
+                    if (seen_eqs.contains(ei)) continue;
+                    try seen_eqs.put(s.allocator, ei, {});
+                    const eq = s.equations.items[ei];
+                    // Substitute already-known external variables into rhs
+                    var local_eq = eq;
+                    var new_n: u8 = 0;
+                    var new_rhs = eq.rhs;
+                    for (0..eq.n) |k| {
+                        const u = eq.vars[k];
+                        if (scc_set.contains(u)) {
+                            local_eq.vars[new_n] = u;
+                            local_eq.coeffs[new_n] = eq.coeffs[k];
+                            new_n += 1;
+                        } else {
+                            // external var: substitute current value
+                            new_rhs -= eq.coeffs[k] * s.vals[u];
+                        }
+                    }
+                    local_eq.n = new_n;
+                    local_eq.rhs = new_rhs;
+                    if (new_n > 0) try scc_eqs.append(s.allocator, local_eq);
+                }
+            }
+
+            try solve_scc_system(vars, scc_eqs.items, s.vals, s.allocator);
+        }
+    }
+}
+@end
+
+   So what the hell is actually happening here? observe that the four edges form a cycle:
+
+@code
+   A → B
+   ↑   ↓
+   C ← D
+@end
+
+   This is the point. A tree would have to split the layout into separate branches, but here the top and bottom rows share the same vertical divider `x`, and the left and right columns share the same horizontal divider `y`.
+
+   Let's solve it then. First, one correction to the picture above: the four nodes are a picture of the *constraints*, not of the solver's data structures. The solver never sees windows. It sees variables and equations.
+
+   1. *Allocate the variables.*
+
+   Every window contributes four variables, packed into one flat array:
+
+@code
+window i -> x = 4i + 0
+            y = 4i + 1
+            w = 4i + 2
+            h = 4i + 3
+@end
+
+   With node indices `A = 0`, `B = 1`, `C = 2`, `D = 3` the 2×2 grid becomes 16 variables. `W` and `H` are constants, not variables, so they live on the right-hand side.
+
+   2. *Turn every constraint into a weighted linear equation.*
+
+   Each equation is `sum(coeffs[k] * vars[k]) = rhs` and holds at most eight variables, which is enough because a window edge involves only a handful of windows. Writing `right(n)` for `n.x + n.w` and `bottom(n)` for `n.y + n.h`, the grid is:
+
+@code
+A.x = 0                  A.y = 0
+C.x = 0                  B.y = 0
+
+B.x + B.w = W            C.y + C.h = H
+D.x + D.w = W            D.y + D.h = H
+
+A.x + A.w = B.x          A.y + A.h = C.y
+C.x + C.w = D.x          B.y + B.h = D.y
+
+B.x = D.x                C.y = D.y
+
+B.x = W / 2              C.y = H / 2
+@end
+
+   The two middle groups are the interesting part. `A.x + A.w = B.x` is just `right(A) = left(B)`, and `B.x = D.x` is the shared vertical divider: the top row and the bottom row are pinned to the same `x`. The same holds vertically for `C.y = D.y`.
+
+   Every equation also carries a weight. `REQUIRED` is not actually exact, it is multiplied by `1e8` inside the solver, while `STRONG`, `MEDIUM` and `WEAK` are finite. The solver is therefore a *weighted least-squares* solver: when required equations conflict, it produces the best compromise instead of failing, and the weights decide which constraint loses. This approach spreads the error evenly across windows and is similar to what [sketchpad]{https://en.wikipedia.org/wiki/Sketchpad} did all those years back, in fact, it just so happened that duckwm's design ended up resembling it both in this way and in how it is entity-component-system-like in its representation of data via IDs and constraints. A different approach, used by [SCWM]{https://en.wikipedia.org/wiki/Scwm} is a cassowary solver, which minimizes the error across a large 2d matrix of errors associated with variables, however implementing such a solver is much harder, results aren't meaningfully better, uses a lot more memory and is prone to crashing if the IDs of the solver implementation run out, which I actually tested. At about 60-80 windows a cassowary solver I didn't implement myself and used as a library consistently crashed whereas current duckwm works perfectly fine with 200+ windows which is even more than most traditional wms.
+
+   3. *Build the variable-to-equation adjacency and run Tarjan's SCC.*
+
+   `build_adjacency` inverts the equations: for every equation it appends its index to the list of each variable it mentions. `tarjan_visit` then walks that graph once, keeping the classic three pieces of state, `index` (discovery order), `lowlink` (lowest index reachable without leaving the stack) and the `stack` of variables currently being explored. When `lowlink[v] == index[v]`, `v` is the root of a strongly connected component and everything above it on the stack is popped into that component.
+
+   A component larger than one variable is exactly a set of variables that depend on each other and therefore *cannot* be solved one at a time. For the grid, the variables split cleanly along the axes:
+
+@code
+horizontal: A.x A.w B.x B.w C.x C.w D.x D.w
+vertical:   A.y A.h B.y B.h C.y C.h D.y D.h
+@end
+
+   Nothing ties a width to a height, so the two axes are independent systems. That is not a coincidence, it is why horizontal resizes never disturb vertical layout.
+
+   4. *Solve each component with Gaussian elimination.*
+
+   For each component the solver collects the equations internal to it, substitutes the already-known external variables into the right-hand side, and solves what is left. Because the system is overdetermined it does not solve `Ax = b` directly; it builds the normal equations
+
+@code
+(AᵀA + regularization) v = Aᵀb
+@end
+
+   where the regularization rows are tiny (`1e-6`) pulls toward the current values, so an underdetermined system keeps the layout it already had instead of collapsing to zero. The resulting dense system is small, and `solve_scc_system` finishes it with Gaussian elimination and partial pivoting, followed by back substitution.
+
+   For `W = 1000`, the horizontal component of the grid reduces to:
+
+@code
+unknowns:  A.x   A.w   B.x   B.w      rhs
+           [ 1     0     0     0   |     0 ]   A.x = 0
+           [ 1     1    -1     0   |     0 ]   A.x + A.w = B.x
+           [ 0     0     1     0   |   500 ]   B.x = W/2
+           [ 0     0     1     1   |  1000 ]   B.x + B.w = W
+@end
+
+   Back substitution gives `A.x = 0`, `A.w = 500`, `B.x = 500`, `B.w = 500`, and the vertical component gives the same values for `y` and `h` against `H`. Four windows, four rectangles, no window ever having been asked where it wanted to be.
+
+   5. *Propagate the DAG.*
+
+   Most variables do not belong to any cycle. A window that is simply "the rest of the screen" has one equation that mentions it and nothing that depends on it, so it lands in a singleton component. Those need no matrix at all: if every other variable in an equation is already known, the remaining one is a single division,
+
+@code
+value = (rhs - sum(other_coeff * other_value)) / self_coeff
+@end
+
+   Tarjan emits components in reverse topological order, so by the time a singleton is reached everything it depends on has already been solved. `solve_scc` handles this inline, picking the heaviest applicable equation, and `propagate_dag` is the same idea factored out as a separate pass. This is the step that makes the whole thing cheap: no allocation, no matrix, one multiply-add per term.
+
+   6. *Write the values back.*
+
+   `vals` now holds the final `x`, `y`, `w` and `h` for every window. Those are copied onto the nodes, borders and gaps are applied, and the windows are configured. Everything the user sees happens outside the solver; the solver's only output is numbers.
+
+*** Why this is effectively linear
+
+   Let `n` be the number of variables, `m` the number of equations, and `k_i`, `m_i` the variables and equations belonging to component `i`. The costs are:
+
+@code
+build_adjacency + Tarjan          O(n + m)
+singleton propagation             O(n + m)
+per component: normal equations   O((m_i + k_i) * k_i^2)
+per component: elimination        O(k_i^3)
+@end
+
+   Two facts collapse this to `O(n)`.
+
+   First, each equation holds at most eight variables, so `m = O(n)`. The adjacency and Tarjan passes are linear in the size of the system.
+
+    Second, and this is the real point, the components are *local*. A layout is built by relating each window to a few neighbours: this window is right of that one, these two share a divider, this group is a grid. Cycles therefore arise only where a constraint is deliberately shared. A divider spanning two rows, an aspect ratio tying width to height. Their size is a property of the layout *pattern*, not of the window count. Add a hundred more windows to a master-stack and the SCCs stay exactly the same size; only the number of singleton variables grows.
+
+   So the sum over components is dominated by the linear passes:
+
+@code
+O(n + m) + sum_i( (m_i + k_i) * k_i^2 + k_i^3 )  =  O(n)
+@end
+
+    as long as `k_i` stays bounded. The alternative, treating the whole screen as one system and solving it densely, would be `O(n^3)` over all `4N` variables, and would throw away sparsity that the layout already has. Since `n` is `4N` and `N` is the number of windows on one screen, even the cubic term is irrelevant in practice; the point is that it does not grow with `N` in the first place.
+
+*** One caveat worth stating
+
+   That argument depends on the dependency graph actually being mostly acyclic, which in turn depends on equations being *oriented*: each one names the variable it derives, so `right(A) = left(B)` propagates from `A` to `B` and not in both directions.
+
+    The adjacency built in the listing above is symmetric, `v` and `u` are linked whenever they share an equation, so every connected group of variables becomes one component regardless of orientation. With that adjacency the 2×2 grid yields two eight-variable components rather than a handful of singletons plus a small cycle, and the cost is cubic in those components. It is still fast, because eight variables is eight variables, but the linear bound comes from the oriented graph, not from the symmetric one.
+
+* Workspaces, monitors and window groups
+
+  One thing I have so far deliberately not spoken of are workspaces, monitors and window groups and those are *very* important.
+
+  I mean think about it, what is a monitor? A collection of windows. And a workspace? A collection of windows inside a monitor. And a window group is self explanatory really. So really a window manager must also manage these other types of collections of windows.
+
+  But now think back on graphs, they are collections of windows alongside their properties and logical connections, so... A monitor is a graph, and workspace is a graph that's the child of a monitor, and a window group is, well, the same as a workspace except its windows are rendered inside its parent workspace (because at least one workspace must exist).
+
+  What if we allow nesting? everything becomes extremely simple to represent, the monitor is the root, the level 0 graph, then workspaces and window groups become different ways to render windows on screen. This is exactly what duckwm does,
+
+  Operations to move focus across workspaces are the same as operations to move focus across monitors, and across window groups and across windows. The only branching is isolated to small switch statements on the functions themselves that act upon the identifier of the type of node and every action is well defined. For instance, killing a workspace preview (hey here are the `preview_*` things we mentioned before) kills all the windows inside, potentially leaving windows inacessible behind on other workspaces parallel on the same level (if duckwm is told to not clean them up), the same applies for window groups which can never be parallel at a deeper level so they don't need cleanup and the `kill` function need only to branch on node type and potentially call itself recursively on children.
+
+  This Applies to virtually every operation on duckwm, so code is almost never duplicated and in fact this allows for an even more interesting idea.
+
+* Purity and atomicity
+
+  Now, notice that so far none of what I have talked about relies on a specific display backend. This is all pure math that is the core of duckwm. So what if we extract the backend to its own little world and talk to it via transactions?
+
+  That's right, we can ensure our state is valid at all times and we can continue working purely. With some caveats, sure, for instance mutations to the display backend itself may not be rolled back but our internal state can be and at times this isn't even necessary, a window that fails to open is an operation that never happened so no ID for it was created nor was it placed so we don't have to do anything. It also eliminates a rather large class of bugs associated with custom layouts, wherein a layout may leave the internal state half-baked and errors propage over the entirety of the lifetime of the program.
+
+  But this means that we can swap backends willy nilly and (almost) get feature parity. This, in fact, is how duckwm can be compiled for X11 using Xlib (XCB isn't used because to render workspace preview windows I would need to bundle something like cairo which would triple or quadruple memory usage) and for wayland via [river]{https://github.com/riverwm/river} or my own compositor [wayluck]{https://github.com/DuckTapeMan35/wayluck}.
+
+  So, here's an interesting tidbit, if duckwm can handle [EWMH]{https://en.wikipedia.org/wiki/Inter-Client_Communication_Conventions_Manual} on X11, it should be able to do so on wayland provided it is notified of such events right? YES. River unfortunately has no such mechanism but wayluck acts as the XWayland proxy and is aware of EWMH so it can convert them to a shared representation with, for instance, [layer shell]{https://wayland.app/protocols/wlr-layer-shell-unstable-v1} to give struts (area reseved for bars and other desktop shell components) to duckwm so it works with *both*. The result is that an application such [polybar]{https://github.com/polybar/polybar} can work on wayluck+duckwm as if it were running natively on an X server, it reserves space for itself, it can get workspace numbers, it can *just work*.
+
+  And this doesn't violate wayland's isolation philosophy. Duckwm doesn't have any priviledged access to pixels, in fact, duckwm can act as an interface through which windows can request logical relations between each other without ever needing to interact with any software with higher priviledges such as the compositor. This can be done via EWMH, wayland protocols such as layer shell and through the duckwm socket that uses protobuf so bindings for its API are almost trivial to make and can be used in the native language the interfacing application is made in or whatever language a user wants to make their configuration in. This specific point will be expanded upon on a further blog post about wayluck itself.
+
+* Conclusion
+
+  To conclude here is a high level view of the architecture of duckwm, which has only possible *because* of the flexibility and natural representation of the desktop *graphs* provide.
+
+@code d2
+direction: right
+
+inputs: {
+  label: "INPUTS"
+  direction: down
+  style.stroke: "#2e3852"
+  style.font-color: "#d4d6e0"
+
+  events: {
+    label: "Backend events"
+    style.fill: "#111827"
+    style.stroke: "#2e3852"
+    style.font-color: "#d4d6e0"
+  }
+
+  socket: {
+    label: "Socket\nprotobuf API"
+    style.fill: "#111827"
+    style.stroke: "#2e3852"
+    style.font-color: "#d4d6e0"
+  }
+
+  lua: {
+    label: "Lua config"
+    style.fill: "#111827"
+    style.stroke: "#2e3852"
+    style.font-color: "#d4d6e0"
+  }
+}
+
+core: {
+  label: "PURE CORE"
+  direction: down
+  style.stroke: "#7aa2f7"
+  style.font-color: "#d4d6e0"
+
+  dispatch: {
+    label: "Dispatch\nnormalise into operations"
+    style.fill: "#1a2337"
+    style.stroke: "#7aa2f7"
+    style.font-color: "#d4d6e0"
+  }
+
+  tree: {
+    label: "Graph tree\nmonitor → workspace → group → window"
+    style.fill: "#1a2337"
+    style.stroke: "#7aa2f7"
+    style.font-color: "#d4d6e0"
+  }
+
+  solver: {
+    label: "Constraint solver\nweighted least squares"
+    style.fill: "#1a2337"
+    style.stroke: "#7aa2f7"
+    style.font-color: "#d4d6e0"
+  }
+
+  journal: {
+    label: "Journal\ncommit or roll back"
+    style.fill: "#241a33"
+    style.stroke: "#9d7cd8"
+    style.font-color: "#d4d6e0"
+  }
+}
+
+backends: {
+  label: "BACKENDS"
+  direction: down
+  style.stroke: "#2e3852"
+  style.font-color: "#d4d6e0"
+
+  x11: {
+    label: "X11 / Xlib"
+    style.fill: "#111827"
+    style.stroke: "#2e3852"
+    style.font-color: "#d4d6e0"
+  }
+
+  wayland: {
+    label: "Wayland / wayluck"
+    style.fill: "#111827"
+    style.stroke: "#2e3852"
+    style.font-color: "#d4d6e0"
+  }
+
+  river: {
+    label: "river"
+    style.fill: "#111827"
+    style.stroke: "#2e3852"
+    style.font-color: "#d4d6e0"
+  }
+}
+
+inputs.events -> core.dispatch: "events"
+inputs.socket -> core.dispatch: "same API, over the wire"
+inputs.lua -> core.dispatch: "same API, embedded"
+
+core.dispatch -> core.tree: "mutate"
+core.tree -> core.solver: "layout"
+core.solver -> core.tree: "rects"
+core.tree -> core.journal: "diff"
+
+core.journal -> backends.x11: "commit"
+core.journal -> backends.wayland: "commit"
+core.journal -> backends.river: "commit"
+
+backends.x11 -> inputs.events: "configure, map, unmap" {
+  style.stroke: "#565f89"
+  style.stroke-dash: 3
+}
+backends.wayland -> inputs.events: "configure, map, unmap" {
+  style.stroke: "#565f89"
+  style.stroke-dash: 3
+}
+backends.river -> inputs.events: "configure, map, unmap" {
+  style.stroke: "#565f89"
+  style.stroke-dash: 3
+}
+
+@end
+
+  And to just prove how natural this ends up being on the user side let's show it in real examples.
+Everything above was machinery in service of one idea: a layout is a set of relations, and computing one is a pure function from state to rectangles. Here is a complete master-stack arranger, the same layout we started with:
+
+@code lua
+-- An arranger is one function. duckwm hands it the workspace's snapshot and
+-- takes back the layout it wants; whatever the function returns as state is
+-- handed to it again on the next event. This one keeps no state at all, so it
+-- simply recomputes the whole layout every time. That is the entire contract.
+
+local L = wm.arrange
+
+-- The head of the window list is the master: 60% of the width, full height.
+-- Everything after it shares the remaining 40% in a column.
+local function master_stack(s)
+	local wins = L.windows(s) -- this workspace's windows, in order
+	if #wins == 0 then
+		return L.reply(s, {}, nil) -- nothing open, nothing to place
+	end
+
+	local master = wins[1]
+	local rest = { table.unpack(wins, 2) }
+
+	if #rest == 0 then
+		return L.reply(s, master, nil) -- one window is the layout
+	end
+
+	-- row() splits left to right, col() top to bottom, and ratios need not
+	-- sum to one: duckwm normalizes them.
+	local right = L.col(table.unpack(rest))
+	return L.reply(s, L.row(master, right):ratios({ 0.6, 0.4 }), nil)
+end
+
+L.set(L.arranger("master-stack", master_stack))
+@end
+
+   That is a working layout. No tree to keep in sync, no focus bookkeeping, no unmap handler, no resize handler, no `if event == "map"` anywhere, because the function does not care why it was called. It is handed the windows that exist and returns where they go. duckwm owns the state; the arranger is a view of it.
+
+   The ratios are where the solver earns its keep. `{ 0.6, 0.4 }` compiles to required constraints on the split, so the two children cannot disagree about the divider, and a resize the user drags becomes a new ratio that the next event reads back out of the geometry rather than out of a shadow copy of the layout.
+
+   And the grid that no tree could describe earlier? Here it is in the raw constraint API, without the sugar:
+
+@code lua
+-- Two columns, two rows, one window per cell. Because the container is the
+-- constraint target and not a parent, the rows share one divider by
+-- construction: there is no second copy of the split to drift out of sync.
+local root = wm.create_root_node()
+wm.grid_cell(w1, 0, 0, 2, 2, root)
+wm.grid_cell(w2, 1, 0, 2, 2, root)
+wm.grid_cell(w3, 0, 1, 2, 2, root)
+wm.grid_cell(w4, 1, 1, 2, 2, root)
+
+-- Or proportionally, in one required constraint per child:
+wm.split(root, "h", { 2, 1 }, { left, right })
+@end
+
+  Four lines for the layout that motivated the whole article, and one more for any proportional split of space. That is the readability the graph model buys: the code that expresses a layout looks like the sentence you would use to describe it out loud.
+
+  And how many resources does this all use? 15M of RAM on average. That's right, all this is almost free on your machine, quite literally using Cairo (as mentioned earlier) like i3wm does to render whatever UI the wm would need is more expensive than the wm itself.
+
+* Final notes and things that didn't fit anywhere else
+
+  - `wm.arrange` is the sugar layer over the constraint primitives; it compiles rows, columns and rectangles down to keyed splits.
+  - Duckwm actually has ways to manipulate the virtual screen size that windows are clamped to when solving and this is how it supports infinite canvas and scroller layouts.
+  - In reality duckwm is more of a window manager framework or a layouting engine rather than a window manager unto itself and a config is actually the WM, but as demonstrated it can be used as such.
+  - There are other window managers that have user-defined layouts such as [awesomewm]{https://awesomewm.org/} but they expose direct mutation of sizes and positions rather than a model in the same vain as a graph-based wm would.
+
+* Sources
+
+  Prior art, window managers:
+
+  - [i3]{https://i3wm.org/}, whose [tree]{https://i3wm.org/docs/userguide.html} is the example of a layout as a hierarchy.
+  - [dwm]{https://dwm.suckless.org/} for master-stack, and [awesome]{https://awesomewm.org/} for user-defined layouts exposed as direct mutation.
+  - [SCWM]{https://en.wikipedia.org/wiki/Scwm}, the Scheme Constraints Window Manager: the earlier attempt at doing this with a constraint solver.
+  - [niri]{https://github.com/niri-wm/niri} and [PaperWM]{https://github.com/paperwm/PaperWM} for scrollable tiling, which is what duckwm calls scroller.
+
+  Constraint solving:
+
+  - Ivan E. Sutherland, *Sketchpad: A Man-Machine Graphical Communication System*, MIT PhD thesis, 1963. [Overview]{https://en.wikipedia.org/wiki/Sketchpad}
+  - Greg J. Badros, Alan Borning and Peter J. Stuckey, *The Cassowary Linear Arithmetic Constraint Solving Algorithm*, ACM Transactions on Computer-Human Interaction 8(4), December 2001, pages 267-306. [Overview]{https://en.wikipedia.org/wiki/Cassowary_(software)}
+  - Alan Borning, Kim Marriott, Peter Stuckey and Yi Xiao, *Solving Linear Arithmetic Constraints for User Interface Applications*, UIST 1997, pages 87-96. This is QOCA, the least-squares cousin of Cassowary, and the closest published relative of what duckwm does.
+  - [overconstrained.io]{https://overconstrained.io} for current Cassowary implementations, and [kiwi]{https://github.com/nucleic/kiwi} for the C++ one.
+
+  Algorithms:
+
+  - Robert Tarjan, *Depth-First Search and Linear Graph Algorithms*, SIAM Journal on Computing 1(2), 1972, pages 146-160. [Overview]{https://en.wikipedia.org/wiki/Tarjan%27s_strongly_connected_components_algorithm}
+  - [Normal equations]{https://en.wikipedia.org/wiki/Normal_equations} and [linear least squares]{https://en.wikipedia.org/wiki/Linear_least_squares}; Golub and Van Loan, *Matrix Computations*, for the elimination itself.
+
+  Protocols and the rest of the desktop:
+
+  - [EWMH]{https://specifications.freedesktop.org/wm-spec/latest/} and the [ICCCM manual]{https://en.wikipedia.org/wiki/Inter-Client_Communication_Conventions_Manual}
+  - [wlr-layer-shell]{https://wayland.app/protocols/wlr-layer-shell-unstable-v1}
+  - [polybar]{https://github.com/polybar/polybar}
+  - [river]{https://github.com/riverwm/river}, [wayluck]{https://github.com/DuckTapeMan35/wayluck} and [duckwm]{https://github.com/DuckTapeMan35/duckwm}

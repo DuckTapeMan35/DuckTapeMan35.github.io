@@ -1,62 +1,80 @@
-/* ==========================================================================
-   Tokyo Night (Night) + bobthefish-inspired design tokens
-   ========================================================================== */
-
 :root {
   color-scheme: dark;
 
-  /* Tokyo Night palette */
-  --tn-bg: #1a1b26;
-  --tn-bg-dark: #16161e;
-  --tn-bg-highlight: #292e42;
-  --tn-fg: #c0caf5;
-  --tn-fg-dark: #a9b1d6;
-  --tn-terminal-black: #414868;
-  --tn-blue: #7aa2f7;
-  --tn-cyan: #7dcfff;
-  --tn-green: #9ece6a;
-  --tn-yellow: #e0af68;
-  --tn-orange: #ff9e64;
-  --tn-red: #f7768e;
-  --tn-purple: #bb9af7;
+  /* Zima Blue palette — tan-wei/zimablue.nvim, default "deep space" variant */
+  --zm-blue: #5bc2e7;
+  /* Zima Blue, PANTONE 2985 C */
+  --zm-blue-light: #16b8f3;
+  /* special methods, headings, hover */
+  --zm-blue-bold: #28c5f4;
+  /* operators, active selection */
+  --zm-bg: #0a0f1a;
+  /* deep space blue-black */
+  --zm-bg-deep: #111827;
+  /* panels, code blocks, floats */
+  --zm-bg-highlight: #182340;
+  /* hover, cursor line */
+  --zm-bg-selection: #1e3555;
+  /* visual selection, search */
+  --zm-fg: #d4d6e0;
+  /* primary text */
+  --zm-fg-dim: #8b92a8;
+  /* secondary text */
+  --zm-fg-inactive: #565e78;
+  /* placeholders, inactive */
+  --zm-comment: #5a6380;
+  /* muted blue-gray */
+  --zm-ui: #2e3852;
+  /* borders, line numbers, folds */
+  --zm-border: #1e2740;
+  /* split and float borders */
+  --zm-syntax-blue: #61afef;
+  --zm-cyan: #56b6c2;
+  --zm-green: #98c379;
+  --zm-yellow: #e5c07b;
+  --zm-orange: #d19a66;
+  --zm-red: #e06c75;
+  --zm-purple: #c678dd;
+  --zm-nebula: #4a90d9;
+  --zm-aurora: #5fd7a0;
+  --zm-star: #eceff4;
 
   /* Surfaces and text */
-  --bg: var(--tn-bg);
-  --bg-deep: var(--tn-bg-dark);
-  --surface: #1f2335;
-  --surface-2: var(--tn-bg-highlight);
-  --text: var(--tn-fg);
-  --muted: #9aa5ce;
-  --line: #3b4261;
+  --bg: var(--zm-bg);
+  --bg-deep: var(--zm-bg-deep);
+  --surface: var(--zm-bg-highlight);
+  --surface-2: var(--zm-bg-selection);
+  --text: var(--zm-fg);
+  --muted: var(--zm-fg-dim);
+  --line: var(--zm-ui);
 
   /* Powerline segments */
-  --host-bg: var(--tn-blue);
-  --host-fg: var(--tn-bg);
-  --path-bg: var(--tn-terminal-black);
-  --path-fg: var(--tn-fg);
-  --cwd-bg: var(--tn-fg);
-  --cwd-fg: var(--tn-bg);
-  --repo-bg: var(--tn-green);
-  --repo-fg: var(--tn-bg);
-  --accent-bg: var(--tn-yellow);
-  --accent-fg: var(--tn-bg);
-  --alert-bg: var(--tn-red);
-  --alert-fg: var(--tn-bg);
+  --host-bg: var(--zm-blue);
+  --host-fg: var(--zm-bg);
+  --path-bg: var(--zm-ui);
+  --path-fg: var(--zm-fg);
+  --cwd-bg: var(--zm-fg);
+  --cwd-fg: var(--zm-bg);
+  --repo-bg: var(--zm-green);
+  --repo-fg: var(--zm-bg);
+  --accent-bg: var(--zm-yellow);
+  --accent-fg: var(--zm-bg);
+  --alert-bg: var(--zm-red);
+  --alert-fg: var(--zm-bg);
 
-  --focus: var(--tn-cyan);
+  --focus: var(--zm-blue);
 
   --font-mono: "MonaspiceNe Nerd Font Mono", "MonaspiceNe Nerd Font",
     "Monaspace Neon", ui-monospace, "SFMono-Regular", "Cascadia Code",
     "JetBrains Mono", Menlo, Consolas, monospace;
   --font-sans: var(--font-mono);
 
-  --wrap: 70rem;
   --gutter: 1.25rem;
   --notch: 0.6rem;
   --radius: 0.75rem;
 
   --size-sm: clamp(0.8125rem, 0.78rem + 0.15vw, 0.9rem);
-  --size-base: clamp(1rem, 0.96rem + 0.2vw, 1.0625rem);
+  --size-base: clamp(1.0625rem, 1.02rem + 0.25vw, 1.125rem);
   --size-lg: clamp(1.2rem, 1.1rem + 0.5vw, 1.5rem);
   --size-xl: clamp(1.6rem, 1.4rem + 1vw, 2.25rem);
   --size-2xl: clamp(2.2rem, 1.7rem + 2.4vw, 4rem);
@@ -82,7 +100,7 @@ body {
   margin: 0;
   min-height: 100vh;
   background:
-    radial-gradient(70rem 32rem at 50% -12rem, rgb(122 162 247 / 0.16), transparent 65%),
+    radial-gradient(70rem 32rem at 50% -12rem, rgb(91 194 231 / 0.14), transparent 65%),
     var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
@@ -139,8 +157,9 @@ samp {
 }
 
 .wrap {
-  width: min(100% - (var(--gutter) * 2), var(--wrap));
-  margin-inline: auto;
+  width: 100%;
+  margin-inline: 0;
+  padding-inline: var(--gutter);
 }
 
 main.wrap {
@@ -297,7 +316,7 @@ a.seg:focus-visible {
   margin: 0;
   color: var(--accent-bg);
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: var(--size-base);
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -328,15 +347,15 @@ a.seg:focus-visible {
 }
 
 .chip--repo {
-  border-color: rgb(158 206 106 / 0.35);
-  background: rgb(158 206 106 / 0.1);
-  color: var(--tn-green);
+  border-color: rgb(152 195 121 / 0.35);
+  background: rgb(152 195 121 / 0.1);
+  color: var(--zm-green);
 }
 
 .chip--accent {
-  border-color: rgb(224 175 104 / 0.35);
-  background: rgb(224 175 104 / 0.1);
-  color: var(--tn-yellow);
+  border-color: rgb(229 192 123 / 0.35);
+  background: rgb(229 192 123 / 0.1);
+  color: var(--zm-yellow);
 }
 
 .btn {
@@ -363,7 +382,7 @@ a.seg:focus-visible {
 }
 
 .btn:hover {
-  border-color: #545c7e;
+  border-color: #565e78;
   background: var(--surface-2);
 }
 
@@ -378,9 +397,182 @@ a.seg:focus-visible {
 }
 
 .btn--primary:hover {
-  border-color: #ecc17f;
-  background: #ecc17f;
+  border-color: var(--accent-bg);
+  background: var(--accent-bg);
   color: var(--accent-fg);
+  filter: brightness(1.08);
+}
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: flex-start;
+  gap: 1rem 2rem;
+}
+
+.section-head :is(h1, h2) {
+  margin-top: 0.75rem;
+  font-size: var(--size-xl);
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19.5rem), 1fr));
+  gap: 1.25rem;
+  margin-top: 2rem;
+}
+
+.empty-note {
+  margin-top: 2rem;
+  color: var(--muted);
+}
+
+/* ==========================================================================
+   Blog post prose (rendered from .norg)
+   ========================================================================== */
+
+.prose {
+  margin-top: 2.25rem;
+  line-height: 1.75;
+}
+
+.prose> :first-child {
+  margin-top: 0;
+}
+
+.prose> :last-child {
+  margin-bottom: 0;
+}
+
+.prose :where(h1, h2, h3, h4, h5, h6) {
+  margin: 2.25rem 0 0;
+  font-family: var(--font-mono);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  scroll-margin-top: 1.5rem;
+}
+
+.prose h1 {
+  font-size: var(--size-xl);
+}
+
+.prose h2 {
+  font-size: var(--size-lg);
+}
+
+.prose :where(h3, h4, h5, h6) {
+  font-size: var(--size-base);
+}
+
+.prose :where(p, ul, ol, blockquote, pre, table, figure, hr) {
+  margin: 1.1rem 0 0;
+}
+
+.prose :where(ul, ol) {
+  padding-left: 1.4rem;
+}
+
+.prose li+li {
+  margin-top: 0.3rem;
+}
+
+.prose li> :where(ul, ol) {
+  margin-top: 0.3rem;
+}
+
+.prose a {
+  color: var(--zm-blue);
+  text-decoration: underline;
+  text-decoration-color: rgb(91 194 231 / 0.45);
+  text-underline-offset: 0.2em;
+}
+
+.prose a:hover {
+  color: var(--zm-blue-light);
+  text-decoration-color: currentColor;
+}
+
+.prose strong {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.prose blockquote {
+  padding: 0.15rem 0 0.15rem 1rem;
+  border-left: 3px solid var(--zm-purple);
+  color: var(--muted);
+}
+
+.prose blockquote> :first-child {
+  margin-top: 0;
+}
+
+.prose hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.prose code {
+  padding: 0.12rem 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: 0.3rem;
+  background: var(--bg-deep);
+  color: var(--zm-cyan);
+  font-size: 0.875em;
+}
+
+.prose pre {
+  overflow-x: auto;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--bg-deep);
+  line-height: 1.65;
+  tab-size: 2;
+}
+
+.prose pre.arborium {
+  background: var(--bg-deep);
+  color: var(--text);
+}
+
+.prose pre code {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 0.8125rem;
+  white-space: pre;
+}
+
+.prose img {
+  height: auto;
+  margin-top: 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+}
+
+.prose :where(figcaption, small) {
+  color: var(--muted);
+  font-size: var(--size-sm);
+}
+
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.prose :where(th, td) {
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--line);
+  text-align: left;
+}
+
+.prose th {
+  background: var(--surface-2);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -395,4 +587,105 @@ a.seg:focus-visible {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ---------- diagrams: inline size and click target ---------- */
+
+.d2-diagram svg {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(100%, 40rem);
+  max-height: 32rem;
+}
+
+.d2-diagram__open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 8px;
+  cursor: zoom-in;
+}
+
+.d2-diagram__open:focus-visible {
+  outline: 2px solid #5bc2e7;
+  outline-offset: 4px;
+}
+
+/* ---------- diagrams: expanded overlay ---------- */
+
+.d2-lightbox {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100vh;
+  max-height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: clamp(1rem, 3vw, 2.5rem);
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+.d2-lightbox[open] {
+  display: grid;
+  place-items: center;
+}
+
+.d2-lightbox::backdrop {
+  background: rgb(10 15 26 / 88%);
+  backdrop-filter: blur(8px);
+}
+
+.d2-lightbox__stage {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: clamp(1rem, 3vw, 2rem);
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  border: 1px solid #2e3852;
+  border-radius: 14px;
+  background: #0a0f1a;
+  cursor: zoom-out;
+}
+
+.d2-lightbox__stage svg {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.d2-lightbox__stage[data-zoom="full"] {
+  place-items: start;
+  cursor: zoom-in;
+}
+
+.d2-lightbox__stage[data-zoom="full"] svg {
+  max-width: none;
+  max-height: none;
+}
+
+/* ---------- code blocks: larger and easier to read ---------- */
+
+.prose pre {
+  font-size: clamp(0.95rem, 0.9rem + 0.25vw, 1.1rem);
+  line-height: 1.65;
+  tab-size: 4;
+}
+
+.prose pre code {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.prose :not(pre)>code {
+  font-size: 0.95em;
 }

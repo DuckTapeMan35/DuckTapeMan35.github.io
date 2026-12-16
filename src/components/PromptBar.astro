@@ -1,12 +1,6 @@
 ---
-const now = new Date();
-const isoDate = now.toISOString().slice(0, 10);
-const displayDate = new Intl.DateTimeFormat('en-CA', {
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  timeZone: 'UTC',
-}).format(now);
+const pathname = Astro.url.pathname;
+const isBlog = pathname === '/blog' || pathname.startsWith('/blog/');
 ---
 
 <header class="site-header">
@@ -19,12 +13,22 @@ const displayDate = new Intl.DateTimeFormat('en-CA', {
 
     <div class="site-header__right">
       <nav class="segbar segbar--right" aria-label="Primary">
-        <a class="seg seg--repo" href="#projects">projects</a>
+        <a
+          class="seg seg--repo"
+          href="/#projects"
+          aria-current={pathname === '/' ? 'page' : undefined}
+        >
+          projects
+        </a>
+        <a
+          class="seg seg--accent"
+          href="/blog/"
+          aria-current={isBlog ? 'page' : undefined}
+        >
+          blog
+        </a>
         <a class="seg seg--muted" href="https://github.com/DuckTapeMan35" rel="me">github</a>
       </nav>
-      <time class="seg seg--path seg--right site-header__date" datetime={isoDate}>
-        {displayDate}
-      </time>
     </div>
   </div>
 </header>
@@ -52,18 +56,5 @@ const displayDate = new Intl.DateTimeFormat('en-CA', {
     justify-content: flex-end;
     gap: 0.35rem 0;
     margin-left: auto;
-  }
-
-  .site-header__date {
-    font-size: 0.75rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
-  @media (max-width: 40rem) {
-    .site-header__date {
-      display: none;
-    }
   }
 </style>

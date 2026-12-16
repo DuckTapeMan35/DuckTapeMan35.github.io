@@ -17,6 +17,7 @@
           pkgs.nodejs_24
           pkgs.zig_0_17
           pkgs.zls_0_17
+          pkgs.d2
         ];
 
         shellHook = ''

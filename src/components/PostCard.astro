@@ -1,0 +1,92 @@
+---
+import type { Post } from '../data/posts';
+
+interface Props {
+  post: Post;
+}
+
+const { post } = Astro.props;
+const titleId = `post-${post.slug}-title`;
+---
+
+<article class="post-card" aria-labelledby={titleId}>
+  <div class="segbar post-card__bar">
+    <time class="seg seg--host" datetime={post.date}>{post.date}</time>
+    <span class="seg seg--muted">norg</span>
+  </div>
+
+  <div class="post-card__body">
+    <h3 id={titleId}>{post.title}</h3>
+    {post.description && <p class="post-card__description">{post.description}</p>}
+
+    {
+      post.tags.length > 0 && (
+        <ul class="post-card__chips" role="list" aria-label={`${post.title} tags`}>
+          {post.tags.map((tag) => <li class="chip">{tag}</li>)}
+        </ul>
+      )
+    }
+
+    <div class="post-card__links">
+      <a class="btn btn--primary" href={`/blog/${post.slug}/`}>
+        Read post <span aria-hidden="true">→</span>
+      </a>
+    </div>
+  </div>
+</article>
+
+<style>
+  .post-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    transition: border-color 150ms ease;
+  }
+
+  .post-card:hover {
+    border-color: #545c7e;
+  }
+
+  .post-card__bar {
+    padding: 0.85rem 0.9rem 0;
+  }
+
+  .post-card__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    padding: 1rem 1.25rem 1.25rem;
+  }
+
+  .post-card h3 {
+    font-family: var(--font-mono);
+    font-size: clamp(1.35rem, 1.2rem + 0.6vw, 1.7rem);
+    letter-spacing: -0.03em;
+  }
+
+  .post-card__description {
+    margin-top: 0.65rem;
+    line-height: 1.55;
+  }
+
+  .post-card__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 1.15rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .post-card__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: auto;
+    padding-top: 1.25rem;
+  }
+</style>

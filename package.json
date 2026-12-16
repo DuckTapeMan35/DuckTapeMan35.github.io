@@ -6,13 +6,16 @@
     "node": ">=22.23.4"
   },
   "scripts": {
-    "wasm": "zig build -Doptimize=ReleaseSmall",
-    "dev": "npm run wasm && astro dev",
-    "build": "npm run wasm && astro build",
+    "dev": "astro dev",
+    "build": "astro build",
     "preview": "astro preview"
   },
   "dependencies": {
     "@fontsource/monaspace-neon": "^5.3.1",
     "astro": "^7.5.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "vite-plugin-norg": "^4.1.0"
   }
 }
