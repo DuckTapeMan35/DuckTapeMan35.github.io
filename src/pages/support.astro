@@ -2,10 +2,12 @@
 import Base from '../layouts/Base.astro';
 import PromptBar from '../components/PromptBar.astro';
 
+// Public Stripe values, from Dashboard -> Payment links -> Buy button.
+// Safe to ship: a publishable key can only start a checkout, never read the account.
+// TEST MODE — swap all three values for the live ones before this goes public.
 const publishableKey =
   'pk_test_51UetrvHwEU5QmOKGF2xQJQIIbJTpqiVoaxGq68YR0qgcsrrvlzrRjgFKTwaywoVUCpPiGrzQfCCU027VZom7LeKu00JIDmMV7d';
 const buyButtonId = 'buy_btn_1UnQKNHwEU5QmOKG28FWm2Gd';
-
 const paymentLink = 'https://buy.stripe.com/test_9B63cvat4d324vn2ds0oM00';
 ---
 
@@ -26,10 +28,12 @@ const paymentLink = 'https://buy.stripe.com/test_9B63cvat4d324vn2ds0oM00';
 
       <div class="prose support__intro">
         <p>
-          My software is free and open source. If it is useful to you, a one-time contribution helps me keep working on them. Thank you.
+          My software is free and open source. If it is useful to you, a one-time
+          contribution helps me keep working on them. Thank you.
         </p>
         <p>
-          Contributions are voluntary and go toward development time. They are not tax-deductible and do not buy features or priority support.
+          Contributions are voluntary and go toward development time. They are
+          not tax-deductible and do not buy features or priority support.
         </p>
         <p>Choose any amount. The checkout opens here, on this page.</p>
       </div>
@@ -51,7 +55,43 @@ const paymentLink = 'https://buy.stripe.com/test_9B63cvat4d324vn2ds0oM00';
           </noscript>
         )
       }
-      <p class="support__note">Payments are processed by Stripe.</p>
+    </section>
+
+    <section class="section support__messages" aria-labelledby="messages-title">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Messages</p>
+          <h2 id="messages-title">Leave a message</h2>
+        </div>
+      </div>
+
+      <p class="support__note">
+        Messages are public and stored in GitHub Discussions. You need a GitHub
+        account to post.
+      </p>
+
+      <div class="giscus"></div>
+
+      <!-- Category is currently "Announcements". For a separate Guestbook,
+           create the category, regenerate the snippet at giscus.app, and
+           replace both data-category and data-category-id. -->
+      <script
+        is:inline
+        src="https://giscus.app/client.js"
+        data-repo="DuckTapeMan35/DuckTapeMan35.github.io"
+        data-repo-id="R_kgDOWVG_Ww"
+        data-category="Announcements"
+        data-category-id="DIC_kwDOWVG_W84DNqKq"
+        data-mapping="pathname"
+        data-strict="0"
+        data-reactions-enabled="1"
+        data-emit-metadata="0"
+        data-input-position="bottom"
+        data-theme="transparent_dark"
+        data-lang="en"
+        crossorigin="anonymous"
+        async
+      ></script>
     </section>
   </main>
 
@@ -59,22 +99,28 @@ const paymentLink = 'https://buy.stripe.com/test_9B63cvat4d324vn2ds0oM00';
 </Base>
 
 <style>
-  .support__intro {
+  main.wrap {
     max-width: 48rem;
+    margin-inline: auto;
+  }
+
+  .support__intro {
     margin-top: 1.5rem;
   }
 
   .support__checkout {
     display: grid;
-    justify-items: start;
+    justify-items: center;
     margin-top: 2rem;
-    max-width: 48rem;
   }
 
   .support__note {
-    max-width: 48rem;
     margin-top: 0.9rem;
     color: var(--muted);
     font-size: var(--size-sm);
+  }
+
+  .support__messages .giscus {
+    margin-top: 1.5rem;
   }
 </style>

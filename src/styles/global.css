@@ -243,8 +243,9 @@ main.wrap {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  margin-left: calc(var(--notch) * -1);
-  padding: 0.5rem 0.9rem 0.5rem calc(0.9rem + var(--notch));
+  margin-left: calc(var(--notch) * -1 - 0.1rem);
+  padding-block: 0.5rem;
+  padding-inline: calc(1rem + var(--notch) / 2);
   background: var(--seg-bg);
   color: var(--seg-fg);
   text-decoration: none;
@@ -314,22 +315,6 @@ a.seg:focus-visible {
 .seg--muted {
   --seg-bg: var(--surface-2);
   --seg-fg: var(--text);
-}
-
-/* Right prompt: arrows point left and the last segment ends flat */
-.segbar--right .seg,
-.seg.seg--right {
-  margin-left: calc(var(--notch) * -1);
-  padding: 0.5rem 0.9rem 0.5rem calc(0.9rem + var(--notch));
-  clip-path: polygon(0 50%,
-      var(--notch) 0,
-      100% 0,
-      100% 100%,
-      var(--notch) 100%);
-}
-
-.segbar--right .seg:first-child {
-  margin-left: 0;
 }
 
 /* ==========================================================================

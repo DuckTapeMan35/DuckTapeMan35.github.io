@@ -23,9 +23,6 @@ const isSupport = pathname === '/support' || pathname.startsWith('/support/');
       >
         blog
       </a>
-    </div>
-
-    <div class="segbar segbar--right">
       <a
         class="seg nav-cv"
         href="/cv/"
@@ -55,34 +52,26 @@ const isSupport = pathname === '/support' || pathname.startsWith('/support/');
     display: flex;
     flex-wrap: wrap;
     align-items: stretch;
-    justify-content: space-between;
-    gap: 0.35rem 0;
     width: 100%;
   }
 
-  .site-header__inner > .segbar--right {
-    margin-left: auto;
-  }
-
-  /* All four links sit in one blue-green tone band: same lightness,
-     different hues so adjacent segments read as separate arrows. */
-  .seg.nav-home {
+ .seg.nav-home {
     --seg-bg: var(--zm-nebula);
     --seg-fg: var(--zm-bg);
   }
 
   .seg.nav-blog {
-    --seg-bg: var(--zm-green);
+    --seg-bg: var(--zm-blue);
     --seg-fg: var(--zm-bg);
   }
 
   .seg.nav-cv {
-    --seg-bg: var(--zm-green);
+    --seg-bg: var(--zm-aurora);
     --seg-fg: var(--zm-bg);
   }
 
   .seg.nav-support {
-    --seg-bg: var(--zm-nebula);
+    --seg-bg: var(--zm-green);
     --seg-fg: var(--zm-bg);
   }
 

@@ -1,7 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import PromptBar from '../../components/PromptBar.astro';
-import { formatPostDate, posts, type Post } from '../../data/posts';
+import { posts, type Post } from '../../data/posts';
 import { renderD2Blocks } from '../../lib/d2';
 
 export function getStaticPaths() {
@@ -26,26 +26,9 @@ const description = post.description || `A blog post by DuckTapeMan35: ${post.ti
   <main id="main" class="wrap">
     <article class="post">
       <header class="post__header">
-        <p class="eyebrow">Blog</p>
+        <p class="eyebrow">Duck</p>
         <h1 class="post__title">{post.title}</h1>
         {post.description && <p class="post__lead">{post.description}</p>}
-
-        <div class="post__meta">
-          <div class="segbar">
-            <time class="seg seg--host" datetime={post.date}>
-              {formatPostDate(post.date)}
-            </time>
-            <span class="seg seg--muted">{post.readingMinutes} min read</span>
-          </div>
-
-          {
-            post.tags.length > 0 && (
-              <ul class="post__tags" role="list" aria-label="Tags">
-                {post.tags.map((tag) => <li class="chip">{tag}</li>)}
-              </ul>
-            )
-          }
-        </div>
       </header>
 
       <div class="prose" set:html={html} />
@@ -69,6 +52,10 @@ const description = post.description || `A blog post by DuckTapeMan35: ${post.ti
     padding-block: clamp(2.25rem, 5vw, 3.75rem) 1rem;
   }
 
+  .post__header {
+    margin-bottom: 2rem;
+  }
+
   .post__title {
     margin-top: 0.85rem;
     font-size: var(--size-2xl);
@@ -80,23 +67,6 @@ const description = post.description || `A blog post by DuckTapeMan35: ${post.ti
     color: var(--muted);
     font-size: var(--size-lg);
     line-height: 1.5;
-  }
-
-  .post__meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.75rem;
-    margin-top: 1.5rem;
-  }
-
-  .post__tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
   }
 
   .post__footer {

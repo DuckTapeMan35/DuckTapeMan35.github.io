@@ -21,7 +21,7 @@ function extractCodeBlocks(norg: string): CodeBlock[] {
 
 function runD2(inputPath: string, outputPath: string): Promise<void> {
   return new Promise((resolve, reject) => {
-    execFile('d2', ['--layout', 'tala', '--theme', '300', inputPath, outputPath], (error, _stdout, stderr) => {
+    execFile('d2', ['--layout', 'tala', '--theme', '200', inputPath, outputPath], (error, _stdout, stderr) => {
       if (error) {
         reject(new Error(`d2 ${process.argv[1] ?? ''} failed: ${stderr.trim() || error.message}`));
         return;
