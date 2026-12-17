@@ -1002,7 +1002,7 @@ O(n + m) + sum_i( (m_i + k_i) * k_i^2 + k_i^3 )  =  O(n)
 
 * Conclusion
 
-  To conclude here is a high level view of the architecture of duckwm, which has only possible *because* of the flexibility and natural representation of the desktop *graphs* provide.
+  To conclude here is a high level view of the architecture of duckwm, which is only possible *because* of the flexibility and natural representation of the desktop *graphs* provide.
 
 @code d2
 direction: right
