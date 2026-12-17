@@ -1,5 +1,5 @@
 {
-  description = "Portfolio site — Astro + Zig/WASM";
+  description = "Portfolio site";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -15,15 +15,12 @@
       devShells.${system}.default = pkgs.mkShell {
         packages = [
           pkgs.nodejs_24
-          pkgs.zig_0_17
-          pkgs.zls_0_17
           pkgs.d2
         ];
 
         shellHook = ''
           echo "portfolio dev shell"
           echo "  node $(node --version)"
-          echo "  zig  $(zig version)"
         '';
       };
     };
