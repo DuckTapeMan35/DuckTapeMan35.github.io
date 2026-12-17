@@ -1,0 +1,531 @@
+@document.meta
+title: Display protocols
+description: How separation of concerns leads to better legacy support and featureful software
+date: 2026-12-17
+image: /thumbnails/blog/display-protocols.png
+tags: [
+  wayland
+  x11
+  compositor
+]
+@end
+
+* Display protocols
+
+  Strictly speaking, a graphical desktop on Linux has to do one job:
+
+  *Be a display server*, that is, take input events from the kernel and route them to the right window, and get what windows draw onto the screen.
+
+  Everything else is a quality of life feature that anyone would expect, sure, but not necessary for a working environment. These are:
+
+  *Window management.* Deciding where windows go, how big they are, which one has the keyboard and what happens when you press a key combination. This exists only because applications expect someone else to do it. X11 runs fine with no window manager at all, with every window placing itself where it asks to be. Wayland is a bit different, since `xdg-shell` gives a window no way to position itself, so *something* other than the application has to pick a spot, but that can be as dumb as "top left" or "fill the screen", like a kiosk compositor does. Nothing stops a display protocol from letting windows place themselves. Applications are simply written expecting to be placed.
+
+  *Compositing.* Combining windows that were each drawn into their own buffer into the one image that ends up on screen, with whatever effects come on top (shadows, blur, rounded corners, animations). This exists only if windows draw into buffers of their own. If they draw into one shared framebuffer, each into its own visible region of it, there is nothing to combine. Sharing one buffer between every program may sound like a terrible idea, but it's the same problem an operating system solves for memory: give each program its region and refuse reads and writes outside of it. The difference is that a window's visible region changes every time something moves on top of it, so the server keeps re-clipping instead of allocating once.
+
+  The display server and compositor are *mechanism*, the window manager is *policy*. The question every display protocol answers, sometimes by accident, is which of these jobs exist and which process does each one.
+
+** X11, Wayland and the in-between
+
+   Broadly speaking there are two answers in use on Linux, [X11's]{https://en.wikipedia.org/wiki/X_Window_System} and [Wayland's]{https://en.wikipedia.org/wiki/Wayland_(protocol)}. We will explore a little bit of both and then look at [wayluck]{https://github.com/DuckTapeMan35/wayluck} for a middle ground.
+
+*** X11
+
+    In X11 the display server is its own process, the X server, and the window manager is just another client of it. A client with some extra conventions, sure, the [ICCCM]{https://en.wikipedia.org/wiki/Inter-Client_Communication_Conventions_Manual} and later [EWMH]{https://specifications.freedesktop.org/wm-spec/latest/}, but a client nonetheless.
+
+    Similarly the compositor is just another client with its own conventions. It claims the `_NET_WM_CM_Sn` selection so everyone knows it's there, and uses the [Composite extension]{https://www.x.org/releases/current/doc/compositeproto/compositeproto.txt} to have the server keep every window's contents in an off-screen pixmap instead of putting them on screen. Windows keep talking to the X server exactly as before, and the compositor shares their pixmaps directly, as GL textures with no copy, hearing through the [Damage extension]{https://www.x.org/releases/current/doc/damageproto/damageproto.txt} when something changed.
+
+    There is no round trip through the compositor for every request, which is a common myth. The work is the same work a Wayland compositor does, just split across processes instead of threads (or some other async mechanism). What core X can't do is say when a frame is *finished*. Damage only says *something* changed, so a compositor can catch a window half-drawn, unless the client uses an extension that hands over whole frames, which we'll get to in a moment.
+
+    Another difference is that X has no concept of a [scene-graph]{https://en.wikipedia.org/wiki/Scene_graph}, which means a compositor effectively ends up having to infer intent from raw pixels on screen, which is what makes things like caching blur/shadows or frames that curve around rounded corners hard on X11.
+
+@code d2
+direction: right
+
+kernel: "Kernel" {
+  style.fill: "#111827"
+  style.stroke: "#2e3852"
+  style.font-color: "#d4d6e0"
+}
+
+apps: "Applications" {
+  style.fill: "#111827"
+  style.stroke: "#2e3852"
+  style.font-color: "#d4d6e0"
+}
+
+xserver: "X server" {
+  style.fill: "#1e3555"
+  style.stroke: "#2f6fa8"
+  style.font-color: "#eceff4"
+
+  tree: "Window tree" {
+    style.fill: "#111827"
+    style.stroke: "#2e3852"
+    style.font-color: "#d4d6e0"
+  }
+
+  pixmaps: "Off-screen pixmaps\n(one per redirected window)" {
+    style.fill: "#111827"
+    style.stroke: "#2e3852"
+    style.font-color: "#d4d6e0"
+  }
+
+  overlay: "Overlay window" {
+    style.fill: "#111827"
+    style.stroke: "#2e3852"
+    style.font-color: "#d4d6e0"
+  }
+}
+
+wm: "Window manager" {
+  style.fill: "#4a90d9"
+  style.stroke: "#2f6fa8"
+  style.font-color: "#eceff4"
+}
+
+compositor: "Compositor\n(optional)" {
+  style.fill: "#1e3555"
+  style.stroke: "#5a6380"
+  style.stroke-dash: 3
+  style.font-color: "#eceff4"
+}
+
+kernel <-> xserver: "input in, frames out"
+apps <-> xserver: "X11\n(the only connection they have)"
+wm <-> xserver.tree: "X11 + ICCCM/EWMH\n(map, configure, focus)"
+
+xserver.pixmaps -> compositor: "shared as GL textures (no copy)\n+ Damage: \"something changed\"" {
+  style.stroke-dash: 3
+}
+compositor -> xserver.overlay: "the combined image\n(pixels only, no scene graph)" {
+  style.stroke-dash: 3
+}
+@end
+
+    This is wonderful for flexibility. Writing a window manager means writing a program that talks X11, not a program that also has to drive a GPU and read from `/dev/input`. It's why there are hundreds of X window managers and why something like [dwm]{https://dwm.suckless.org/} can fit in about two thousand lines.
+
+    It is also where X11's reputation comes from, and most of it belongs to [Xorg]{https://www.x.org/} rather than to X11. The protocol doesn't say every client must see everything. `GetImage` on parts of a window that are covered is explicitly undefined unless the window has backing store, and the [SECURITY extension]{https://www.x.org/releases/X11R7.7/doc/xextproto/security.html}, an X Consortium standard since 1996, describes untrusted clients that can't read other clients' windows or steal their keyboard input. An X server that returns black pixels for a window you don't own, or never delivers you keys typed into someone else's window, is a perfectly valid X server. Xorg simply trusts every client by default and returns what is literally on screen, and decades of programs were written assuming that. That distinction will matter later on.
+
+    The flicker is a different story. The window manager isn't told after the fact: with `SubstructureRedirect`, a client's request to map or resize a window is redirected to the window manager and nothing happens until it acts. The problem is what comes after. Once the window manager resizes a window, the new size is on screen immediately, before the client has redrawn at it, so you briefly see the window at its new size with its old contents. Nothing in the core protocol lets anyone wait for the client to catch up; that took an EWMH convention, `_NET_WM_SYNC_REQUEST`, decades later.
+
+*** Wayland
+
+    Wayland's answer is to do all of it in one process, the compositor: display server, window manager and compositor at once. Here compositing isn't optional: every client draws into a buffer of its own and hands it over, so something has to combine them every frame. Clients only ever talk to the compositor, and the compositor only tells each client about its own windows.
+
+@embed html
+<figure>
+  <img src="/images/blog/wayland-architecture.png" alt="The Wayland architecture, as drawn on the Wayland website: the kernel, a Wayland compositor and a client, with numbered arrows for an input event going to the client and its new frame coming back to the compositor">
+  <figcaption>The Wayland architecture, from <a href="https://wayland.freedesktop.org/architecture.html">wayland.freedesktop.org</a>.</figcaption>
+</figure>
+@end
+
+    This makes isolation the default rather than something a server may choose to do, and it fixes the flicker: the one process that decides where a window goes is also the one that draws it, so it can wait for the window to redraw at its new size before showing anything.
+
+    But it also has a cost, many in fact. Writing a window manager now means writing a display server and a compositor as well. Libraries like [wlroots]{https://gitlab.freedesktop.org/wlroots/wlroots} and [smithay]{https://github.com/Smithay/smithay} take a lot of that weight, but you are still writing hardware-facing code with a renderer in it to experiment with where windows go. On top of that, this isolation means virtually any communication with the compositor has to go through protocols that seemingly no one can agree on how to design, or through hacky solutions such as portals. And even if those were perfect, it would still be up to each compositor how to implement them, which is why things that work on one compositor may or may not work on another.
+
+*** X11, as the Wayland project draws it
+
+    Before continuing, let's briefly look at the [Wayland project's description of X11]{https://wayland.freedesktop.org/architecture.html}, because it propagates a few myths worth correcting.
+
+@embed html
+<figure>
+  <img src="/images/blog/x-architecture.png" alt="The X architecture, as drawn on the Wayland website: kernel, X server, compositor and client, with numbered arrows for an input event and the repaint that follows">
+  <figcaption>The X architecture, from <a href="https://wayland.freedesktop.org/architecture.html">wayland.freedesktop.org</a>.</figcaption>
+</figure>
+@end
+
+    The page walks through six steps, from an input event to the repaint that follows. Step 1, the kernel reading the input device and handing the event to X through evdev, is fine. The rest is where it goes wrong.
+
+    *Step 2*. The page says the X server can't really tell which window an event is for, because the compositor controls where windows are on screen and may transform them. The first half is false: the window manager decides where windows go, and every move goes through the X server, so X always knows each window's real geometry. X doesn't need a compositor at all to route input correctly. The second half is true, though: if a compositor visually transforms a window, scaling it down in an overview or making it wobble, X still delivers clicks to where the window really is, not where it's drawn. X has no way for a compositor to redirect input, and compositors like Compiz had to work around that. So it's a real limitation, but of transforms, not of where windows are.
+
+    *Step 3*. The page has the client respond to the event by sending rendering requests to the X server. That's how X worked, and it still works that way for old programs, but it's not the common case anymore. Modern toolkits render client-side, with Cairo or OpenGL, and hand X a finished buffer through DRI3 and Present. X doesn't draw anything for them.
+
+    *Steps 4 and 5*. The page has X do the rendering, send the compositor a damage event, and the compositor render the whole screen by going through X. Again, X11 runs perfectly fine without a compositor, and Damage is an extension, not part of the core protocol. When there is a compositor, window buffers are shared in GPU memory: the compositor uses them directly as textures, with no copy, and Damage tells it which regions changed. The compositor then renders with OpenGL itself, straight to the GPU, and X only *presents* the result. X here is acting as a *hardware interface*, not as a *rendering engine*.
+
+    What core X genuinely can't tell the compositor is when a window has *finished* a frame, but that's a missing word in the protocol rather than a cost of the architecture, and it has been added. Present lets a client hand over a whole frame at once, so a compositor never sees it half-drawn. The GPU side took longer. Modern GPUs don't finish rendering when the client says it has; the work is queued, and someone has to wait for it before reading the buffer. For years Linux relied on the kernel doing that implicitly, which some drivers never supported well. The fix is *explicit* sync with [DRM sync objects]{https://dri.freedesktop.org/docs/drm/gpu/drm-mm.html#drm-sync-objects}, a kernel primitive originally added in 2017 for Vulkan, where the client hands over a buffer together with the point on a timeline at which the GPU will be done with it. X11 got this through DRI3 1.4 and Present 1.4, and Wayland through [linux-drm-syncobj-v1]{https://wayland.app/protocols/linux-drm-syncobj-v1}, from the same body of work and in the same release cycle. X11 wasn't left behind here. It got the missing word the same way Wayland did: by adding it to the protocol.
+
+    *Step 6*. The page says X then copies the compositor's back buffer to the front or does a page flip, and calls it "another unnecessary context switch" for a compositor that's always fullscreen. But that page flip *also happens on Wayland*, in its own step 4. The difference is which process issues it, not whether it happens. Both models composite and then flip, so neither inherently costs an extra frame over the other.
+
+*** The issue
+
+    Now, notice that this isn't a trade-off between X11 and Wayland, it's a trade-off between *architectures*, and we've been treating them as the same thing. Most of what X11 is blamed for is either Xorg's choices or missing words in the protocol, and most of what Wayland is praised for comes from deciding who owns what, not from merging everything into one process.
+
+    And then there is the X application problem. Old programs still speak X11, so every Wayland compositor runs [Xwayland]{https://wayland.freedesktop.org/xserver.html}, an X server that is itself a Wayland client, and becomes the window manager for it. But since the compositor's real job is Wayland, on many compositors X support is the bare minimum: windows show up, and that's about it. A bar like [polybar]{https://github.com/polybar/polybar} that reserves space at the top of the screen through EWMH struts, or a pager that switches desktops, just doesn't work, because nobody on the other side is listening. The features Wayland moved behind portals, like reading the screen, simply break for X programs, since they've never heard of portals (a quite frankly terrible mechanism we'll get to later). And because Xwayland is still an X server that trusts every client the way Xorg does, its clients can still snoop on each other; they just can't snoop on Wayland windows.
+
+    So how do we solve this? By splitting the jobs where they actually split, which is policy from mechanism, not X11 from Wayland.
+
+* Separation of concerns
+
+  Put simply: the compositor keeps the mechanism, being the display server and compositing, and gives the policy, window management, to a separate program, through a Wayland protocol that only that program may use.
+
+  It would also be valid to separate compositing from hardware interaction, but I have so far not found massive gains to this approach beyond the ability of switching compositors like one would on X.
+
+  The window manager is a Wayland client, so it is easy to write, easy to restart and can be written in any language. The compositor still decides when a frame is shown, so every frame can still be perfect. And regular clients still only talk to the compositor, so nothing about Wayland's isolation changes.
+
+  I'm not the only one who thinks this is the way. [river]{https://codeberg.org/river/river} made exactly this split in its 0.4 release with the `river-window-management-v1` protocol, and its author's [post on the design]{https://isaacfreund.com/blog/river-window-management/} is a very good read. Duckwm runs on river for this reason. But river too is not without its issues, specifically in how its protocol sequences window management. So let's take a look at how it describes that and compare it to wayluck.
+
+** River
+
+   Here's the sequence as described in the protocol's XML, from [river's repository]{https://codeberg.org/river/river}:
+
+@code
+  1. The server sends events indicating all changes since the last
+     manage sequence followed by the manage_start event.
+
+  2. The client sends requests modifying window management state or
+     rendering state (as defined above) followed by the manage_finish
+     request.
+
+  3. The server sends new state to windows and waits for responses.
+
+  4. The server sends new window dimensions to the client followed by the
+     render_start event.
+
+  5. The client sends requests modifying rendering state (as defined above)
+     followed by the render_finish request.
+
+  6. If window dimensions change, loop back to step 4.
+     If state that requires a manage sequence changes or if the client makes
+     a manage_dirty request, loop back to step 1.
+
+  For the purposes of frame perfection, the server may delay rendering new
+  state committed by the windows in step 3 until after step 5 is finished.
+
+  It is a protocol error for the client to make a manage_finish or
+  render_finish request that violates this ordering.
+@end
+
+   The cost is in step 6. Wayland clients can commit a buffer of any size, not just the one they were asked for, and river handles that by telling the window manager the size each window actually drew at and looping back so it can lay things out again. That makes river, not the window manager, the final word on where things end up: the window manager *proposes* sizes, river reports what happened, and the window manager has to react, one more round trip each time.
+
+   In my testing with duckwm this shows up in two ways. Floating and unfloating a window rapidly can leave the layout broken, because the size the window drew itself at wins over what duckwm asked for. I mitigated it by making duckwm's river backend insist on its proposals, but it doesn't go away entirely, and every round of the loop adds delay. And when a layout moves many windows at once to make room for a new one, river's frame perfection starts to crack and you can briefly see empty space where a window hasn't drawn yet. Some of that no compositor can fix, since a slow client is a slow client, but with wayluck's protocol I can go 20 to 30 windows further before seeing it, with blur on, which river doesn't support and which is heavier than almost anything else a compositor does.
+
+** Wayluck
+
+   [Wayluck]{https://github.com/DuckTapeMan35/wayluck} is the compositor I wrote as duckwm's sister project. It's a Wayland compositor that *does not own the state of position and size of windows or their logical relationships*. It doesn't know what a layout is. It doesn't even decide where a new window goes. A new window isn't shown at all until the window manager places it.
+
+   It talks to the window manager through its own protocol, `wayluck-wm-unstable-v1`. Here is the request that does most of the work:
+
+@code xml
+<request name="place">
+  <description summary="put a window in a scene, at a rectangle">
+    Relative to the scene's top left corner. Its client is asked for
+    that size; whatever size it commits, it's drawn from x, y. Windows
+    placed in a scene go above the others in it, in the order they're
+    placed.
+  </description>
+  <arg name="transaction" type="object" interface="wayluck_wm_transaction_v1"/>
+  <arg name="scene" type="object" interface="wayluck_wm_scene_v1"/>
+  <arg name="x" type="int"/>
+  <arg name="y" type="int"/>
+  <arg name="width" type="int"/>
+  <arg name="height" type="int"/>
+</request>
+@end
+
+   Notice the first argument. Nothing in this protocol changes anything on its own, every change is made *inside a transaction*, and the transaction is applied all at once or not at all.
+
+   The rest of the protocol is small. The window manager gets told about outputs, windows (with their title, app id, size hints, parent, and whether they want attention or want to be fullscreen) and layer surfaces. It can then:
+
+   - put windows in *scenes*, which are just sets of windows laid out together, and choose which scene each output shows;
+   - give windows borders, shadows, blur and rounded corners;
+   - choose how windows animate, with a curve or a spring;
+   - focus a window, grab key and button combinations, set the keymap;
+   - create *workspaces*, which are only what other programs see listed, and decide what they mean.
+
+   Note what's missing: there is no request to "move a window left" or "tile". Wayluck's model of the screen is *scenes of rectangles*. Anything smarter than that lives in the window manager, which in duckwm's case is the [graph]{/blog/graph-based-window-manager/} from the previous post.
+
+   The window manager also only *hears* requests. A client asking to be fullscreen, a click on an unfocused window, a pager asking for a workspace, these all arrive as events (`fullscreen_request`, `focus_request`, `workspace_request`) and nothing happens unless the window manager makes it happen in a transaction. Wayluck makes no decisions on its behalf.
+
+*** Transactions
+
+    How does a transaction become a perfect frame?
+
+    1. *Collect.* The window manager creates a transaction and sends its changes, each naming that transaction. Wayluck just appends them to a list. Nothing is shown.
+
+    2. *Commit.* On commit wayluck checks that the transaction really came from the bound window manager and applies the changes to its own state. Anything invalid fails the whole transaction with a reason, and nothing is applied.
+
+@code rust
+fn commit(state: &mut Wayluck, transaction: &WayluckWmTransactionV1, data: &Transaction) {
+    let Some(mut pending) = data.open(transaction) else {
+        return;
+    };
+    pending.committed = true;
+    let mut changes = std::mem::take(&mut pending.changes);
+    // ...
+    drop(pending);
+    let result = if state.wm.manager.as_ref() == Some(&data.manager) {
+        state.apply(changes, transaction.clone())
+    } else {
+        Err("not from the window manager")
+    };
+    if let Err(why) = result {
+        transaction.failed(why.into());
+    }
+}
+@end
+
+    3. *Ask and wait.* Every window that changed size is asked to redraw at its new size, and the transaction waits for each of them:
+
+@code rust
+/// How long a transaction waits for slow clients before it's shown anyway.
+pub(super) const PATIENCE: Duration = Duration::from_millis(200);
+
+/// The redraw a transaction waits for from a window.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Redraw {
+    /// A Wayland window's: its first commit after acking this configure.
+    Acked(Serial),
+    /// An X window's, at this size: its first commit after its client said
+    /// it has drawn at it (_NET_WM_SYNC_REQUEST). Till then, its commits are
+    /// held back in Xwayland.
+    Synced(Size<i32, Logical>),
+}
+@end
+
+    Note the second variant. X windows get the same treatment as Wayland ones, through EWMH's `_NET_WM_SYNC_REQUEST`, which most X toolkits already support. An X window being resized in a layout doesn't flicker either.
+
+    4. *Hold back.* While a transaction is waiting, any window it touches that commits a new frame has that frame held back with a blocker, so a fast window can't show its new size before a slow one is ready.
+
+    5. *Show.* When every window has redrawn, or 200ms have passed because some client is just slow, everything is released in the same frame and the window manager gets `applied`. Then animations, if any, start from there.
+
+    The result is that the window manager can think in terms of whole states. It computes where every window goes, sends it as one transaction, and either all of it shows up in one frame or the transaction fails and nothing changes. That's the same purity duckwm keeps on its own side, extended across a process boundary.
+
+    And we got rid of the loopback. There's no equivalent to river's step 6 in this protocol. That is a trade-off, not a free lunch: if a client commits a different size than it was asked for, wayluck doesn't ask the window manager to try again, it draws the window from x, y at whatever size it committed, so a stubborn client can leave a gap or overlap its neighbour. In practice clients that ignore the size they're given are rare, and it's a price I'd rather pay than make every layout wait on a loop. For the sake of completeness, here is how the sequence is described in the protocol's XML:
+
+@code
+1. On binding, wayluck announces the seat, the effects, and every
+   output, layer surface and window, then sends ready.
+2. The window manager makes the scenes and workspaces it needs, and
+   answers with a transaction.
+3. From then on, wayluck sends changes as they happen, each object's
+   followed by its done. The window manager answers those that need
+   it with a transaction.
+4. Once a transaction is answered, it should be destroyed; objects it
+   touched can then be changed again.
+
+Input reaches clients, and bindings reach the window manager,
+throughout: nothing waits on a transaction but what's in it.
+@end
+
+* Legacy support
+
+  Here is the interesting part, and the reason for this post's subtitle. Because wayluck doesn't do window management, it has room to do something most compositors don't bother with: actually take care of X programs.
+
+  Wayluck is the window manager for Xwayland, like any compositor (strictly speaking it passes the decisions on to the window manager and only translates between the two, but as far as Xwayland knows, wayluck is its window manager). But it also sits *in front* of Xwayland. X programs don't connect to Xwayland's socket, they connect to one that wayluck owns, which I call the door, and wayluck carries their bytes through to Xwayland. On the way through it reads every request's header, and a handful of them get special treatment:
+
+@code rust
+let fate = match major {
+    CHANGE_PROPERTY | DELETE_PROPERTY => Fate::Read,
+    CHANGE_HOSTS | SET_ACCESS_CONTROL => Fate::Refuse,
+    m if Some(m) == self.known.security && minor == GENERATE_AUTHORIZATION => Fate::Refuse,
+    GET_IMAGE => Fate::Image,
+    m if Some(m) == self.known.shm && minor == SHM_GET_IMAGE => Fate::Image,
+    _ => Fate::Pass,
+};
+@end
+
+  Everything else passes straight through untouched. So what is each of these doing?
+
+** Struts: bars that reserve space
+
+   `Read` means wayluck reads the request, then passes it on as is. It only cares about two properties, `_NET_WM_STRUT` and `_NET_WM_STRUT_PARTIAL`, which are how an X bar says "keep this much of the screen edge for me".
+
+   Wayluck turns struts into exactly the same thing it does for Wayland bars using [layer shell]{https://wayland.app/protocols/wlr-layer-shell-unstable-v1}'s exclusive zones: it shrinks each output's usable area, and tells the window manager with the `usable` event. The window manager doesn't know or care whether the space was reserved by a Wayland bar or an X one. Duckwm just lays out windows in whatever rectangle is left.
+
+@code d2
+direction: right
+
+polybar: "polybar\n(X11)" {
+  style.fill: "#111827"
+  style.stroke: "#2e3852"
+  style.font-color: "#d4d6e0"
+}
+
+waybar: "a Wayland bar\n(layer shell)" {
+  style.fill: "#111827"
+  style.stroke: "#2e3852"
+  style.font-color: "#d4d6e0"
+}
+
+wayluck: "wayluck\n(usable area per output)" {
+  style.fill: "#1e3555"
+  style.stroke: "#2f6fa8"
+  style.font-color: "#eceff4"
+}
+
+duckwm: "duckwm" {
+  style.fill: "#4a90d9"
+  style.stroke: "#2f6fa8"
+  style.font-color: "#eceff4"
+}
+
+polybar -> wayluck: "_NET_WM_STRUT_PARTIAL"
+waybar -> wayluck: "exclusive zone"
+wayluck -> duckwm: "usable(x, y, w, h)"
+@end
+
+** Desktops: pagers and workspace numbers
+
+   The other way round works too. Wayluck publishes the window manager's workspaces to X programs as EWMH desktops: their names, which one is showing (the one on the monitor with the keyboard, or under the pointer when nothing is focused), which desktop each X window is on, the work area that bars leave free, and even each X window's frame extents, which are just the border the window manager gave it.
+
+   When a pager or a bar asks to switch desktops, or to move a window to another one, wayluck doesn't do it. It turns it into a `workspace` `activate_request` or a window's `workspace_request` and hands it to the window manager, like any other request.
+
+   The result is that polybar works on wayluck+duckwm as if it were running natively on an X server. It reserves space for itself, it shows workspace numbers, clicking one switches workspace. It *just works*, and no part of duckwm knows that X was involved.
+
+** Screenshots: asking first
+
+   `Image` is for `GetImage` and MIT-SHM's `GetImage`, which is how an X program reads pixels. On Xorg, reading the root window gives you the whole screen, no questions asked.
+
+   Wayluck doesn't refuse these, because plenty of legitimate programs do it: screenshot tools, screen recorders, color pickers (the motivation for this was actually that I wanted to get [tsoding's boomer]{https://github.com/tsoding/boomer} working on Wayland via Xwayland). Instead, when a request reads the root window, wayluck rewrites it to read a *stand-in*: a pixmap it fills with frames from a screen share that goes through the [screencast portal]{https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.ScreenCast.html}. So the first time an X program tries to read the screen, the user gets the same picker a Wayland program would get, and the program sees only what the user chose. Once a connection, not every frame. With nothing chosen, or no portal, the program gets an X error instead of pixels.
+
+   An old X screenshot tool that has never heard of portals now asks for permission and doesn't know it.
+
+** Security and extensibility
+
+   `Refuse` is for the requests an X program would use to let *others* in: `ChangeHosts` and `SetAccessControl`, which change who may connect to the X server, and the SECURITY extension's `GenerateAuthorization`, which makes a new cookie to connect with. A program that came in through the door doesn't get to hand out keys.
+
+   And with wayluck in charge of where keys go, the classic X keylogger stops working too. The test suite literally has a key spy that sees every key on a plain X server, and checks that under wayluck:
+
+   - keys typed into a Wayland window reach no X client;
+   - keys typed into an X window reach no Wayland window;
+   - X clients can't read or set the clipboard unless they have the keyboard;
+   - X menus can't cover Wayland windows, and go away when X loses the keyboard.
+
+   And this doesn't violate Wayland's isolation philosophy, it extends it to programs that predate it. Think about this for a second. We are supporting more features here in a *more secure* manner.
+
+   The control the door gives us is truly astounding. I could even stop X applications from detecting input when focus is on *another X window*.
+
+   In fact the end goal here is to eventually support most of, or the entirety of, the X11 protocol natively on Wayland, with the security assumptions intact or strengthened, and we don't even have to implement all of it at once. We can simply intercept more and more requests to Xwayland and handle them ourselves until, before we know it, Xwayland does nothing useful.
+
+   With this in mind, let's go back to the Wayland project's [documentation on Xwayland]{https://wayland.freedesktop.org/docs/book/Xwayland.html}. It argues that X11 support written directly into a Wayland compositor is intractable, because X11 and Wayland are too different to simply translate between and most of X11 is irrelevant to a compositor, and concludes that "The implementation would be nothing short of a real X11 server."
+
+   That's true if you set out to write one in one go. Wayluck doesn't replace Xwayland. It puts a thin layer in front of it that handles the handful of requests where X and Wayland actually meet, and passes everything else through. That layer does translate, but only where translating is the point. And because it sits in front of Xwayland instead of replacing it, it can grow one request at a time, with every step usable. Today it is far short of a real X11 server. If it ever becomes one, it will have gotten there incrementally, which is exactly what makes it tractable.
+
+* Featureful software
+
+  Nothing of the above needed a single line of window management. That's the point. Because the window manager is somewhere else, the compositor can spend all its effort on being a good compositor (and a display backend), and every window manager gets that for free.
+
+  Wayluck does blur, drop shadows, rounded corners, borders and outlines, animations with either bezier-like curves or springs, fractional scaling, a screen-share picker, screen capture (with per workspace screensharing) and virtual outputs. The window manager only asks for them:
+
+  - A window manager that wants rounded corners and a shadow says `border(...)` and `shadow(...)` in its transaction. It doesn't write a shader.
+  - It wants windows to slide into place? `spring(stiffness, damping)`. Placed again halfway, a window keeps the speed it had, so interrupted animations still look right.
+  - It wants the user to be able to share a *workspace* instead of a monitor? It offers its workspaces to the picker, and when one is chosen, wayluck makes a virtual output showing that workspace's scene for as long as it's being captured. You can share a workspace you aren't even looking at.
+
+  The last one is a nice example of the split paying off. Wayluck has no idea what a workspace is. It knows scenes and outputs, and that's enough to let any window manager offer workspace sharing, however that window manager defines workspaces. There is one caveat: a small bug in xdg-desktop-portal-wlr, where it doesn't requery outputs after the initial ask, so a monitor connected while picking, or a virtual output wayluck created, doesn't get handed off to whoever called the picker. It's *literally* a one line fix, which wayluck's flake carries and which I have yet to send upstream.
+
+  The same goes the other way. Duckwm doesn't need to know about Xwayland, struts, portals or GPUs. It is the same pure layout engine on X11, on river and on wayluck, and on wayluck it gets polybar and X pagers working as a side effect of wayluck being a good host.
+
+* Conclusion
+
+  To conclude, here is the whole picture:
+
+@code d2
+direction: right
+
+kernel: "Kernel\n(DRM, libinput)" {
+  style.fill: "#111827"
+  style.stroke: "#2e3852"
+  style.font-color: "#d4d6e0"
+}
+
+wayluck: "wayluck" {
+  style.fill: "#1e3555"
+  style.stroke: "#2f6fa8"
+  style.font-color: "#eceff4"
+
+  mechanism: "display server + compositor\neffects, animations, capture" {
+    style.fill: "#111827"
+    style.stroke: "#2e3852"
+    style.font-color: "#d4d6e0"
+  }
+
+  door: "X door\nstruts, desktops, stand-in, refusals" {
+    style.fill: "#111827"
+    style.stroke: "#2e3852"
+    style.font-color: "#d4d6e0"
+  }
+}
+
+duckwm: "duckwm\n(policy: the graph)" {
+  style.fill: "#4a90d9"
+  style.stroke: "#2f6fa8"
+  style.font-color: "#eceff4"
+}
+
+apps: "Wayland applications" {
+  style.fill: "#111827"
+  style.stroke: "#2e3852"
+  style.font-color: "#d4d6e0"
+}
+
+xwayland: "Xwayland" {
+  style.fill: "#111827"
+  style.stroke: "#2e3852"
+  style.font-color: "#d4d6e0"
+}
+
+xapps: "X applications" {
+  style.fill: "#111827"
+  style.stroke: "#2e3852"
+  style.font-color: "#d4d6e0"
+}
+
+portal: "xdg-desktop-portal" {
+  style.fill: "#111827"
+  style.stroke: "#2e3852"
+  style.font-color: "#d4d6e0"
+}
+
+kernel <-> wayluck.mechanism
+wayluck.mechanism <-> duckwm: "wayluck-wm-unstable-v1\n(transactions)"
+wayluck.mechanism <-> apps: "Wayland"
+xapps <-> wayluck.door: "X11"
+wayluck.door <-> xwayland: "X11"
+xwayland <-> wayluck.mechanism: "Wayland"
+wayluck.door <-> portal: "screen share"
+@end
+
+  Every box does one job. The window manager decides, the compositor shows, and the X door translates between what old programs expect and the shared model everything else uses. Legacy support isn't a pile of special cases inside a window manager, it's one small module in the one program that already sees every X request go by. Features aren't something every window manager re-implements, they're requests.
+
+  X11 got the split right, and Xorg got the trust wrong. Wayland got the trust right and merged the split away. Putting the split back, on Wayland's terms, gets you both.
+
+* Final notes and things that didn't fit anywhere else
+
+  - The window manager can also have windows of its own, through `own_window`. They are placed, styled and waited for like any other window, but never get the keyboard and aren't listed to other clients.
+  - Only one window manager can be bound at a time. A second one gets `unavailable`. When the window manager goes away, windows stay where they're drawn until another one binds, so you can restart your window manager without losing your session.
+  - Wayluck runs without a window manager too, which is a nice demonstration of the very first point of this post: with none bound, a click simply raises and focuses the window under the pointer. Window management really is optional.
+  - Xwayland is started on demand when the first X program knocks on the door, and stopped again once no X program has been connected for 10 seconds.
+  - The 200ms patience is the same trade-off every frame-perfect compositor makes. Waiting forever for a stuck client would freeze the whole screen.
+  - Wayluck is written in Rust on top of [smithay]{https://github.com/Smithay/smithay}, which does a lot of the heavy lifting, including being the base of the X window manager. That's because of my concerns around hardware interaction and memory safety, but there may come a day when it gets rewritten in my own language, [quill]{https://github.com/DuckTapeMan35/quill}, which is also borrow checked, but in a different manner.
+
+* Sources
+
+  Display architectures:
+
+  - [The Wayland architecture]{https://wayland.freedesktop.org/architecture.html}, which compares X11's and Wayland's.
+  - [Xwayland in the Wayland documentation]{https://wayland.freedesktop.org/docs/book/Xwayland.html}
+  - Isaac Freund, [Separating the Wayland Compositor and Window Manager]{https://isaacfreund.com/blog/river-window-management/}, on river's `river-window-management-v1`.
+  - [river]{https://codeberg.org/river/river}, whose repository holds the `river-window-management-v1` protocol XML.
+
+  X11:
+
+  - [EWMH]{https://specifications.freedesktop.org/wm-spec/latest/}, for struts, desktops, frame extents, `_NET_WM_CM_Sn` and `_NET_WM_SYNC_REQUEST`.
+  - The [ICCCM]{https://en.wikipedia.org/wiki/Inter-Client_Communication_Conventions_Manual}
+  - The [SECURITY extension]{https://www.x.org/releases/X11R7.7/doc/xextproto/security.html}
+  - The [Composite]{https://www.x.org/releases/current/doc/compositeproto/compositeproto.txt} and [Damage]{https://www.x.org/releases/current/doc/damageproto/damageproto.txt} extensions
+  - [Xwayland]{https://wayland.freedesktop.org/xserver.html}
+
+  GPU synchronization:
+
+  - [DRM sync objects]{https://dri.freedesktop.org/docs/drm/gpu/drm-mm.html#drm-sync-objects}
+  - [linux-drm-syncobj-v1]{https://wayland.app/protocols/linux-drm-syncobj-v1}, and DRI3 1.4 / Present 1.4 on the X11 side.
+
+  Wayland protocols and the rest of the desktop:
+
+  - [wlr-layer-shell]{https://wayland.app/protocols/wlr-layer-shell-unstable-v1}
+  - [xdg-desktop-portal ScreenCast]{https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.ScreenCast.html}
+  - [smithay]{https://github.com/Smithay/smithay}, [polybar]{https://github.com/polybar/polybar}, [dwm]{https://dwm.suckless.org/}, [boomer]{https://github.com/tsoding/boomer}
+
+  The projects:
+
+  - [wayluck]{https://github.com/DuckTapeMan35/wayluck}, [duckwm]{https://github.com/DuckTapeMan35/duckwm}, and the previous post, [Graph based window management]{/blog/graph-based-window-manager/}.
