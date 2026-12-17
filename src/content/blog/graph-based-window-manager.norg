@@ -1084,17 +1084,19 @@ backends: {
   }
 
   wayland: {
-    label: "Wayland / wayluck"
-    style.fill: "#111827"
-    style.stroke: "#2e3852"
-    style.font-color: "#d4d6e0"
-  }
+    wayluck: {
+      label: "wayluck"
+      style.fill: "#111827"
+      style.stroke: "#2e3852"
+      style.font-color: "#d4d6e0"
+    }
 
-  river: {
-    label: "river"
-    style.fill: "#111827"
-    style.stroke: "#2e3852"
-    style.font-color: "#d4d6e0"
+    river: {
+      label: "river"
+      style.fill: "#111827"
+      style.stroke: "#2e3852"
+      style.font-color: "#d4d6e0"
+    }
   }
 }
 
@@ -1109,17 +1111,16 @@ core.tree -> core.journal: "diff"
 
 core.journal -> backends.x11: "commit"
 core.journal -> backends.wayland: "commit"
-core.journal -> backends.river: "commit"
 
 backends.x11 -> inputs.events: "configure, map, unmap" {
   style.stroke: "#565f89"
   style.stroke-dash: 3
 }
-backends.wayland -> inputs.events: "configure, map, unmap" {
+backends.wayland.wayluck -> inputs.events: "configure, map, unmap" {
   style.stroke: "#565f89"
   style.stroke-dash: 3
 }
-backends.river -> inputs.events: "configure, map, unmap" {
+backends.wayland.river -> inputs.events: "configure, map, unmap" {
   style.stroke: "#565f89"
   style.stroke-dash: 3
 }
