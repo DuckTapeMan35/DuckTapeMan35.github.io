@@ -9,7 +9,6 @@ export default defineConfig({
       norgPlugin({
         mode: 'html',
         include: ['**/*.norg'],
-        arboriumConfig: { theme: 'Tokyo Night' },
       }),
     ],
   },

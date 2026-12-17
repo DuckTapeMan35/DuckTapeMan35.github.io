@@ -31,7 +31,7 @@ export const projects: Project[] = [
     repoUrl: 'https://github.com/DuckTapeMan35/duckwm',
     tone: 'repo',
     video: {
-      mp4: '/thumbnails/duckwm.mp4',
+      mp4: '/thumbnails/projects/duckwm.mp4',
     },
   },
   {
@@ -44,7 +44,9 @@ export const projects: Project[] = [
     license: 'GPL-3.0',
     repoUrl: 'https://github.com/DuckTapeMan35/wayluck',
     tone: 'repo',
-    // thumbnail: '/thumbnails/wayluck.webp',
+    video: {
+      mp4: '/thumbnails/projects/wayluck.mp4',
+    },
     // thumbnailAlt: 'wayluck running a Wayland session',
   },
   {
@@ -56,7 +58,7 @@ export const projects: Project[] = [
     license: 'GPL-3.0',
     repoUrl: 'https://github.com/DuckTapeMan35/quill',
     tone: 'repo',
-    // thumbnail: '/thumbnails/quill.webp',
+    thumbnail: '/thumbnails/projects/quill.png',
     // thumbnailAlt: 'quill source code and editor support',
   },
 ];

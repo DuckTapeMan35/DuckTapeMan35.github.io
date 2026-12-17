@@ -62,12 +62,11 @@ export const cv: Cv = {
       name: 'duckwm',
       href: 'https://github.com/DuckTapeMan35/duckwm',
       summary:
-        'A graph-based tiling window manager for X11 and river (Wayland), configured in Lua.',
+        'A graph-based tiling window manager for X11 and Wayland, configured in Lua.',
       points: [
         'Represent window layouts as dependency graphs and solved window geometry with a constraint solver.',
         'Implemented pluggable X11 and Wayland (river) backends in Zig.',
-        'Exposed layout behaviour through a Lua arranger API with grid and split primitives.',
-        'Wrote a technical write-up on the layout graph and solver.',
+        'Exposed layout behaviour through a Lua (and protobuf socket) arranger API with grid and split primitives.',
       ],
       tags: ['Zig', 'Lua', 'X11', 'Wayland'],
     },
@@ -77,8 +76,8 @@ export const cv: Cv = {
       summary:
         'A Wayland compositor that does not own the state of position and size of windows or their logical relationships.',
       points: [
-        'Developing a Wayland compositor in Rust as a sister project to duckwm.',
         'Keeps window geometry and logical relationships out of the compositor, leaving that state to other software.',
+        'Separation of concerns allows for easier support of legacy apps by implementing parts of the X11 protocol',
       ],
       tags: ['Rust', 'Wayland'],
     },
@@ -88,16 +87,16 @@ export const cv: Cv = {
       summary:
         'An effects-based programming language with transactional operations.',
       points: [
-        'Building an effects-based language implementation in Zig, with transactional operations as the core execution model.',
+        'An effects system alongside atomicity allows for a more extensive and simpler borrow checker implementation for memory safety and general program integrity',
       ],
       tags: ['Zig'],
     },
   ],
 
   skills: [
-    { label: 'Languages', items: ['Zig', 'Rust', 'C', 'Lua', 'TypeScript'] },
-    { label: 'Systems', items: ['Wayland', 'X11', 'Linux', 'Nix'] },
-    { label: 'Tools', items: ['Git', 'Neovim', 'D2'] },
+    { label: 'Systems', items: ['Wayland', 'X11', 'Linux'] },
+    { label: 'Databases', items: ['PostgreSQL', 'TortoiseORM'] },
+    { label: 'Software design', items: ['programming languages', 'display protocols'] },
   ],
 
   education: [
