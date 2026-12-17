@@ -3,6 +3,7 @@ import Base from '../../layouts/Base.astro';
 import PromptBar from '../../components/PromptBar.astro';
 import { posts, type Post } from '../../data/posts';
 import { renderD2Blocks } from '../../lib/d2';
+import { addHeadingAnchors } from '../../lib/heading-anchors';
 
 export function getStaticPaths() {
   return posts.map((post) => ({
@@ -16,7 +17,7 @@ interface Props {
 }
 
 const { post } = Astro.props;
-const html = await renderD2Blocks(post.html, post.source);
+const html = addHeadingAnchors(await renderD2Blocks(post.html, post.source));
 const description = post.description || `A blog post by DuckTapeMan35: ${post.title}.`;
 ---
 

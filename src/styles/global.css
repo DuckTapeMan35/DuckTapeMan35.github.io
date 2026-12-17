@@ -477,6 +477,38 @@ a.seg:focus-visible {
   font-size: var(--size-base);
 }
 
+/* "#" link after each heading, for sharing a direct link to a section.
+   Added at build time by src/lib/heading-anchors.ts. */
+.heading-anchor {
+  margin-left: 0.5ch;
+  color: var(--muted);
+  font-weight: 400;
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity 150ms ease, color 150ms ease;
+}
+
+.prose :is(h1, h2, h3, h4, h5, h6):hover .heading-anchor,
+.heading-anchor:focus-visible {
+  opacity: 1;
+}
+
+.heading-anchor:hover {
+  color: var(--host-bg);
+}
+
+/* Touch screens can't hover, so keep the link faintly visible there. */
+@media (hover: none) {
+  .heading-anchor {
+    opacity: 0.45;
+  }
+}
+
+/* The heading of the section in the URL is tinted, so it's easy to spot. */
+.prose :is(h1, h2, h3, h4, h5, h6):target {
+  color: var(--host-bg);
+}
+
 .prose :where(p, ul, ol, blockquote, pre, table, figure, hr) {
   margin: 1.1rem 0 0;
 }
