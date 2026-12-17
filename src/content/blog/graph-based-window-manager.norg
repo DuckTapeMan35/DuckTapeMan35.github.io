@@ -13,7 +13,7 @@ tags: [
 
   The job of a window manager is to place windows (which for the purposes of this discussion also includes things such as bars, splash screens etc) on a screen at certain positions and sizes. What this implies is that the window manager somehow tracks the logical relations of windows.
 
-  This logical relation is called a *layout*, so how are layouts usually expressed in code?
+  These logical relations are called a *layout*, so how are layouts usually expressed in code?
 
 ** Stack, Matrix, Tree
 
