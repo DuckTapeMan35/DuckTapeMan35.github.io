@@ -380,6 +380,28 @@ wayluck -> duckwm: "usable(x, y, w, h)"
 
    An old X screenshot tool that has never heard of portals now asks for permission and doesn't know it.
 
+*** A word on portals
+
+   I promised earlier to explain why I think portals are a terrible mechanism, and this is the place to do it, since wayluck just used one.
+
+   The idea behind [portals]{https://flatpak.github.io/xdg-desktop-portal/} is a good one: an application asks for something sensitive, like reading the screen, and a trusted part of the desktop asks the user. The problem is how it's built.
+
+   *They're not part of the display protocol.* A portal is a D-Bus service, `xdg-desktop-portal`, that forwards each request to a desktop-specific backend (`-gnome`, `-kde`, `-wlr`, `-hyprland` and so on), which in turn talks to the compositor through whatever protocol it has for the job. Which backend handles which request is set per interface in a [`portals.conf`]{https://github.com/flatpak/xdg-desktop-portal/blob/main/doc/portals-conf.rst} file, and since version 1.17 there is no implicit fallback, so a desktop without the right file simply gets nothing. That's the application, a frontend, a backend and the compositor, plus PipeWire for the video, for what on X was a single request.
+
+   *What exists depends on which backend you have.* Backends implement different subsets. `xdg-desktop-portal-wlr`, the one most wlroots compositors use, only does screenshots and screen casting. Global shortcuts, as of the writting of this post, are implemented by the GNOME, KDE and Hyprland backends but not by the gtk or wlr ones. So an application written against portals still works on one desktop and not on another, which is exactly the fragmentation portals were supposed to fix. I hit this myself with an output bug in `xdg-desktop-portal-wlr` I mention further down.
+
+   *They're a dialog, not a boundary.* The portal asks the user, but it's the compositor that actually hands out pixels. On many compositors the protocol the portal backend captures with, `wlr-screencopy` or its successor, is open to any client, so an application that doesn't want to ask can skip the portal and use the protocol directly. [KDE's developers have said as much about KWin]{https://bugs.kde.org/show_bug.cgi?id=491037}, and Hyprland ended up adding [its own permission system]{https://wiki.hypr.land/Configuring/Advanced-and-Cool/Permissions/} to gate screencopy in the compositor. The real decision has to live in the compositor anyway; the portal is just where the dialog pops up.
+
+    *The dialog itself can be swapped out.* Everything in that chain is configured from your home directory. `portals.conf` in `~/.config` decides which backend answers which request, and overrides whatever your desktop ships. `xdg-desktop-portal-wlr` reads its own config from `~/.config` first as well, and its picker is just a command, `chooser_cmd`, whose output is taken as the user's answer, sitting next to `exec_before` and `exec_after` hooks it runs through `sh`. So a malicious program running as you doesn't need to fool you with a fake dialog. It can point ScreenCast at a backend of its choosing, or replace the picker with a one-liner that "chooses" the whole screen without ever asking you. And when there is a dialog, nothing on screen tells the real one apart from a window drawn to look like it.
+
+   That's because portals were designed to keep *sandboxed* applications in check. A Flatpak application can only own its own name on the bus and can't touch your config, so it has to go through the real portal. A native program can do all of the above, and even identifying one is shaky: for unsandboxed applications, xdg-desktop-portal guesses the app id from the name of the systemd unit it happened to be started in.
+
+    Wayluck's picker is drawn by the compositor itself, and its keys go straight to the compositor, so no client can draw it or answer it on your behalf; `wayluck pick`, the command `xdg-desktop-portal-wlr` runs, only relays what you chose. But it's still `xdg-desktop-portal-wlr`'s `chooser_cmd`, so the same config file can route around it. The only real fix is the one from the previous point: the compositor itself deciding who may capture at all.
+
+   *Only applications that know about them benefit.* An application has to speak D-Bus and PipeWire and be written against the portal API. Everything else, every X program for a start, gets nothing: no screenshots, no recording, no picker, just features that quietly break. Even "don't ask me again" only arrived in version 4 of the ScreenCast portal, through a restore token the application has to store and send back itself, so applications that don't bother re-prompt every time.
+
+   That's why wayluck uses the screencast portal only for what it's good at, the picker the user already has, and makes the decision itself. For X programs the door is the boundary. They can't reach the screen except through it, so whether they get pixels is decided in the compositor, and the portal only supplies the user's answer. The program doesn't even need to know portals exist.
+
 ** Security and extensibility
 
    `Refuse` is for the requests an X program would use to let *others* in: `ChangeHosts` and `SetAccessControl`, which change who may connect to the X server, and the SECURITY extension's `GenerateAuthorization`, which makes a new cookie to connect with. A program that came in through the door doesn't get to hand out keys.
@@ -525,6 +547,12 @@ wayluck.door <-> portal: "screen share"
   - [wlr-layer-shell]{https://wayland.app/protocols/wlr-layer-shell-unstable-v1}
   - [xdg-desktop-portal ScreenCast]{https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.ScreenCast.html}
   - [smithay]{https://github.com/Smithay/smithay}, [polybar]{https://github.com/polybar/polybar}, [dwm]{https://dwm.suckless.org/}, [boomer]{https://github.com/tsoding/boomer}
+
+  Portals:
+
+  - [xdg-desktop-portal]{https://flatpak.github.io/xdg-desktop-portal/} and [portals.conf]{https://github.com/flatpak/xdg-desktop-portal/blob/main/doc/portals-conf.rst}
+  - [KDE bug 491037]{https://bugs.kde.org/show_bug.cgi?id=491037}, on screencopy without a prompt in KWin.
+  - [Hyprland's permissions]{https://wiki.hypr.land/Configuring/Advanced-and-Cool/Permissions/}
 
   The projects:
 
