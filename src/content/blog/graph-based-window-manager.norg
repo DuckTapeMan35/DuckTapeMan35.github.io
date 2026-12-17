@@ -17,7 +17,7 @@ tags: [
 
 ** Stack, Matrix, Tree
 
-   Broadly speaking most window managers use one of these three to track the state of the layout, for instance, i3wm uses a tree where nodes can be windows or containers and nodes share space equally within their parent, container, node.
+   Broadly speaking most window managers use one of these three to track the state of the layout, for instance, i3wm uses a tree where nodes can be windows or containers and nodes share space equally within their parent node (container).
 
    Let's take a look at the simplest of these for a moment, the stack.
 
