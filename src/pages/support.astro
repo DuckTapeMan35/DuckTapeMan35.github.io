@@ -2,18 +2,14 @@
 import Base from '../layouts/Base.astro';
 import PromptBar from '../components/PromptBar.astro';
 
-// Public Stripe values, from Dashboard -> Payment links -> Buy button.
-// Safe to ship: a publishable key can only start a checkout, never read the account.
-// TEST MODE — swap all three values for the live ones before this goes public.
-const publishableKey =
-  'pk_test_51UetrvHwEU5QmOKGF2xQJQIIbJTpqiVoaxGq68YR0qgcsrrvlzrRjgFKTwaywoVUCpPiGrzQfCCU027VZom7LeKu00JIDmMV7d';
-const buyButtonId = 'buy_btn_1UnQKNHwEU5QmOKG28FWm2Gd';
-const paymentLink = 'https://buy.stripe.com/test_9B63cvat4d324vn2ds0oM00';
+// GitHub Sponsors profile. It goes live once GitHub approves the profile;
+// until then this link shows a "not found" page.
+const sponsorsUrl = 'https://github.com/sponsors/DuckTapeMan35';
 ---
 
 <Base
   title="Support — DuckTapeMan35"
-  description="Support duckwm, wayluck and quill with a one-time contribution."
+  description="Support duckwm, wayluck and quill through GitHub Sponsors."
 >
   <PromptBar />
 
@@ -28,33 +24,24 @@ const paymentLink = 'https://buy.stripe.com/test_9B63cvat4d324vn2ds0oM00';
 
       <div class="prose support__intro">
         <p>
-          My software is free and open source. If it is useful to you, a one-time
-          contribution helps me keep working on them. Thank you.
+          My software is free and open source. If it is useful to you, sponsoring
+          me helps me keep working on it. Thank you.
         </p>
         <p>
-          Contributions are voluntary and go toward development time. They are
+          Sponsorships are voluntary and go toward development time. They are
           not tax-deductible and do not buy features or priority support.
         </p>
-        <p>Choose any amount. The checkout opens here, on this page.</p>
+        <p>
+          You can sponsor monthly or make a one-time contribution. Payment is
+          handled by GitHub, and you need a GitHub account.
+        </p>
       </div>
 
       <div class="support__checkout">
-        <stripe-buy-button
-          buy-button-id={buyButtonId}
-          publishable-key={publishableKey}
-        ></stripe-buy-button>
+        <a class="btn btn--primary" href={sponsorsUrl} rel="noopener">
+          ♥ Sponsor on GitHub
+        </a>
       </div>
-
-      {
-        paymentLink && (
-          <noscript>
-            <p class="support__note">
-              The checkout needs JavaScript.{' '}
-              <a href={paymentLink}>Pay on Stripe instead</a>.
-            </p>
-          </noscript>
-        )
-      }
     </section>
 
     <section class="section support__messages" aria-labelledby="messages-title">
@@ -95,7 +82,6 @@ const paymentLink = 'https://buy.stripe.com/test_9B63cvat4d324vn2ds0oM00';
     </section>
   </main>
 
-  <script is:inline async src="https://js.stripe.com/v3/buy-button.js"></script>
 </Base>
 
 <style>
