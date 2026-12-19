@@ -2,14 +2,15 @@
 import Base from '../layouts/Base.astro';
 import PromptBar from '../components/PromptBar.astro';
 
-// GitHub Sponsors profile. It goes live once GitHub approves the profile;
-// until then this link shows a "not found" page.
-const sponsorsUrl = 'https://github.com/sponsors/DuckTapeMan35';
+const collective = 'ducktapeman35';
+const contributeUrl = `https://opencollective.com/${collective}/donate`;
+const collectiveUrl = `https://opencollective.com/${collective}`;
+const embedUrl = `https://opencollective.com/embed/${collective}/donate?hideHeader=true&hideFAQ=true`;
 ---
 
 <Base
   title="Support — DuckTapeMan35"
-  description="Support duckwm, wayluck and quill through GitHub Sponsors."
+  description="Support duckwm, wayluck and quill through Open Collective."
 >
   <PromptBar />
 
@@ -24,24 +25,55 @@ const sponsorsUrl = 'https://github.com/sponsors/DuckTapeMan35';
 
       <div class="prose support__intro">
         <p>
-          My software is free and open source. If it is useful to you, sponsoring
-          me helps me keep working on it. Thank you.
+          My software is free and open source. If it is useful to you, a
+          contribution helps me keep working on it. Thank you.
         </p>
         <p>
-          Sponsorships are voluntary and go toward development time. They are
-          not tax-deductible and do not buy features or priority support.
+          Contributions are voluntary and go toward development time. They do
+          not buy features or priority support.
         </p>
         <p>
-          You can sponsor monthly or make a one-time contribution. Payment is
-          handled by GitHub, and you need a GitHub account.
+          You can give once or monthly, with no account needed. Payments are
+          handled by Open Collective's fiscal host, and every contribution and
+          expense is public on the <a href={collectiveUrl} rel="noopener">collective's
+          page</a>.
         </p>
       </div>
 
       <div class="support__checkout">
-        <a class="btn btn--primary" href={sponsorsUrl} rel="noopener">
-          ♥ Sponsor on GitHub
-        </a>
+        <button class="btn btn--primary" type="button" data-open-checkout hidden>
+          ♥ Contribute
+        </button>
+        <noscript>
+          <a class="btn btn--primary" href={contributeUrl} rel="noopener">
+            ♥ Contribute on Open Collective
+          </a>
+        </noscript>
       </div>
+
+      <dialog class="checkout" aria-labelledby="checkout-title" data-checkout>
+        <div class="checkout__panel">
+          <header class="checkout__head">
+            <h2 id="checkout-title">Contribute</h2>
+            <button class="btn" type="button" data-close-checkout aria-label="Close">
+              ✕
+            </button>
+          </header>
+          <!-- Loaded on first open, so nothing from Open Collective loads
+               until someone asks for it. -->
+          <iframe
+            class="checkout__frame"
+            title="Contribute through Open Collective"
+            data-src={embedUrl}
+            allow="payment"
+          ></iframe>
+          <p class="checkout__note">
+            Checkout by Open Collective.{' '}
+            <a href={contributeUrl} rel="noopener" target="_blank">Open it in a new tab</a>{' '}
+            if it doesn't load.
+          </p>
+        </div>
+      </dialog>
     </section>
 
     <section class="section support__messages" aria-labelledby="messages-title">
@@ -82,6 +114,28 @@ const sponsorsUrl = 'https://github.com/sponsors/DuckTapeMan35';
     </section>
   </main>
 
+  <script>
+    const dialog = document.querySelector<HTMLDialogElement>('[data-checkout]');
+    const open = document.querySelector<HTMLButtonElement>('[data-open-checkout]');
+    const close = document.querySelector<HTMLButtonElement>('[data-close-checkout]');
+    const frame = dialog?.querySelector<HTMLIFrameElement>('iframe');
+
+    if (dialog && open && close && frame) {
+      // Only with JavaScript does the button work; without it, the
+      // <noscript> link stands in.
+      open.hidden = false;
+
+      open.addEventListener('click', () => {
+        if (!frame.src && frame.dataset.src) frame.src = frame.dataset.src;
+        dialog.showModal();
+      });
+      close.addEventListener('click', () => dialog.close());
+      // A click on the backdrop (the dialog itself, outside its panel).
+      dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) dialog.close();
+      });
+    }
+  </script>
 </Base>
 
 <style>
@@ -108,5 +162,60 @@ const sponsorsUrl = 'https://github.com/sponsors/DuckTapeMan35';
 
   .support__messages .giscus {
     margin-top: 1.5rem;
+  }
+
+  /* The checkout dialog: Open Collective's flow in a panel over the page. */
+  .checkout {
+    width: min(100vw - 2rem, 44rem);
+    max-width: none;
+    height: min(100dvh - 2rem, 56rem);
+    max-height: none;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--bg-deep);
+    color: var(--text);
+  }
+
+  .checkout::backdrop {
+    background: rgb(10 15 26 / 88%);
+    backdrop-filter: blur(8px);
+  }
+
+  .checkout__panel {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    height: 100%;
+  }
+
+  .checkout__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem 0.75rem 0.75rem 1.25rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .checkout__head h2 {
+    margin: 0;
+    font-size: var(--size-base);
+  }
+
+  .checkout__frame {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    /* Open Collective's flow is light; this keeps its edges from flashing
+       dark-on-light while it loads. */
+    background: #fff;
+  }
+
+  .checkout__note {
+    margin: 0;
+    padding: 0.6rem 1.25rem;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: var(--size-sm);
   }
 </style>
