@@ -175,7 +175,7 @@ screen: {
 
    Put simply we don't think of windows as being inside containers, we don't think of windows as being in a stack, we don't think of windows as sizes and positions.
 
-   We think of windows as having logical relations between each other. We think this window is left of this other window, or these 5 windows are in a grid or these two windows have the same width. This is what a constraint graph is. The grid previously illustrated becomes `grid(W1, W2, W3, W4)`, which really is syntatic sugar for saying that `W1` if left of `W3` and above `W2` and `W3` is right of `W1` and above `W4` and so on and so forth.
+   We think of windows as having logical relations between each other. We think this window is left of this other window, or these 5 windows are in a grid or these two windows have the same width. This is what a constraint graph is. The grid previously illustrated becomes `grid(W1, W2, W3, W4)`, which really is syntatic sugar for saying that `W1` is left of `W3` and above `W2` and `W3` is right of `W1` and above `W4` and so on and so forth.
 
    The point here is that a constraint graph can degenerate into any of the commonly used data structures for representing layouts, as well as many others. It is both closer to how we really think of layouts *and* more flexible.
 
@@ -185,11 +185,11 @@ screen: {
 
     Really constraint graphs aren't easy to work with. Graphs in general aren't and constraint ones are even harder. A window manager that implements one or two layouts has no real reason to build all the infrastructure needed to work with graphs that we will discuss later on.
 
-    It's also true that graphs are slower than a specialized data structure for the layout you want to implement, but, as we will see later, the bottleneck is actually not around computing a layout but on actually applying it which we will use to our advantage.
+    It's also true that graphs are slower than a specialized data structure for the layout you want to implement, but, as we will see later, the bottleneck is actually not around computing a layout but on actually applying it, as in, drawing on the screen.
 
 ** Duckwm
 
-   So let's get to the meat and potatoes of this with a real implementation shall we? This is the graph data structure duckwm uses.
+   So let's get to the meat and potatoes of this with a real implementation shall we? This is the graph data structure [duckwm]{https://github.com/DuckTapeMan35/duckwm} uses.
 
 @code zig
 pub const Node = struct {
@@ -289,7 +289,7 @@ pub const Graph = struct {
 }
 @end
 
-   Ok, so far so good I think. I mean there are various things here that don't make that much sense without more context such as `journal` and `preview_*`, but you can get a sense for what we're doing here. It should become clear as we look at the solver and an actual example of a graph, so lets use this one as an example:
+   Ok, so far so good I think. I mean there are various things here that don't make that much sense without more context such as `journal` and `preview_*`, but you can get a sense for what we're doing here. It should become clear as we look at the solver and an actual example of a graph, so lets look at this one:
 
    @code d2
 vars: {
