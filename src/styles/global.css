@@ -8,7 +8,7 @@
   /* special methods, headings, hover */
   --zm-blue-bold: #28c5f4;
   /* operators, active selection */
-  --zm-bg: #0a0f1a;
+  --zm-bg: #070b15;
   /* deep space blue-black */
   --zm-bg-deep: #111827;
   /* panels, code blocks, floats */
@@ -28,15 +28,15 @@
   /* borders, line numbers, folds */
   --zm-border: #1e2740;
   /* split and float borders */
-  --zm-syntax-blue: #61afef;
-  --zm-cyan: #56b6c2;
-  --zm-green: #98c379;
-  --zm-yellow: #e5c07b;
-  --zm-orange: #d19a66;
+  --zm-syntax-blue: #65bcff;
+  --zm-cyan: #86e1fc;
+  --zm-green: #b6dd87;
+  --zm-yellow: #ee8c65;
+  --zm-orange: #ff8c42;
   --zm-red: #e06c75;
-  --zm-purple: #c678dd;
-  --zm-nebula: #4a90d9;
-  --zm-aurora: #5fd7a0;
+  --zm-purple: #eb99e6;
+  --zm-nebula: #c489ee;
+  --zm-aurora: #51d2c7;
   --zm-star: #eceff4;
 
   /* Surfaces and text */
@@ -359,14 +359,14 @@ a.seg:focus-visible {
 }
 
 .chip--repo {
-  border-color: rgb(152 195 121 / 0.35);
-  background: rgb(152 195 121 / 0.1);
+  border-color: rgb(182 221 135 / 0.35);
+  background: rgb(182 221 135 / 0.1);
   color: var(--zm-green);
 }
 
 .chip--accent {
-  border-color: rgb(229 192 123 / 0.35);
-  background: rgb(229 192 123 / 0.1);
+  border-color: rgb(238 140 101 / 0.35);
+  background: rgb(238 140 101 / 0.1);
   color: var(--zm-yellow);
 }
 
@@ -680,7 +680,7 @@ a.seg:focus-visible {
 }
 
 .d2-lightbox::backdrop {
-  background: rgb(10 15 26 / 88%);
+  background: rgb(7 11 21 / 88%);
   backdrop-filter: blur(8px);
 }
 
@@ -695,7 +695,7 @@ a.seg:focus-visible {
   overflow: auto;
   border: 1px solid #2e3852;
   border-radius: 14px;
-  background: #0a0f1a;
+  background: #070b15;
   cursor: zoom-out;
 }
 
@@ -868,4 +868,14 @@ a.seg:focus-visible {
   ::view-transition-new(root) {
     animation: none;
   }
+}
+
+/* ---------- diagrams: zimanight colours instead of D2's greys ---------- */
+
+:is(.d2-diagram, .d2-lightbox) svg .fill-N7 {
+  fill: var(--bg-deep);
+}
+
+:is(.d2-diagram, .d2-lightbox) svg :is(.fill-B4, .fill-B5, .fill-B6) {
+  fill: var(--surface);
 }

@@ -1,248 +1,204 @@
 pre.arborium {
-  /* palette — reuses the --zm-* variables from global.css */
-  --zs-bg: var(--zm-bg-deep, #111827);
-  --zs-fg: var(--zm-fg, #d4d6e0);
-  --zs-fg-dim: var(--zm-fg-dim, #7a82a0);
-  --zs-comment: var(--zm-comment, #5a6380);
-  --zs-zima: var(--zm-blue, #5bc2e7);
-  --zs-zima-light: var(--zm-blue-light, #16b8f3);
-  --zs-zima-bold: var(--zm-blue-bold, #28c5f4);
-  --zs-blue: var(--zm-syntax-blue, #61afef);
-  --zs-cyan: var(--zm-cyan, #56b6c2);
-  --zs-green: var(--zm-green, #98c379);
-  --zs-yellow: var(--zm-yellow, #e5c07b);
-  --zs-orange: var(--zm-orange, #d19a66);
-  --zs-red: var(--zm-red, #e06c75);
-  --zs-purple: var(--zm-purple, #c678dd);
-  --zs-sunset: #ff8c42;
-  --zs-lava: #ff5370;
+  --s-text: #d4d6e0;
+  --s-dim: #7a82a0;
+  --s-comment: #5a6380;
+  --s-zima: #5bc2e7;
+  --s-light: #16b8f3;
+  --s-bold: #28c5f4;
+  --s-type: #65bcff;
+  --s-cyan: #86e1fc;
+  --s-property: #51d2c7;
+  --s-green: #b6dd87;
+  --s-constant: #ee8c65;
+  --s-orange: #ff8c42;
+  --s-red: #e06c75;
+  --s-purple: #eb99e6;
+  --s-violet: #c489ee;
 
-  background: var(--zs-bg);
-  color: var(--zs-fg);
+  background: #111827;
+  color: var(--s-text);
 
   /* comments */
   a-c,
   a-cd {
-    color: var(--zs-comment);
+    color: var(--s-comment);
     font-style: italic;
   }
 
-  /* keywords (italic by default in zimablue) */
+  /* keywords */
   a-k,
   a-kc,
+  a-kd,
+  a-ke,
+  a-km,
   a-ko,
   a-kr,
-  a-dr,
-  a-rp,
+  a-ky,
   a-cn,
-  a-pp {
-    color: var(--zs-purple);
+  a-ex,
+  a-rp,
+  a-sc {
+    color: var(--s-purple);
     font-style: italic;
   }
 
   a-kt {
-    color: var(--zs-purple);
+    color: var(--s-purple);
     font-style: italic;
     font-weight: bold;
   }
 
   /* return */
   a-kf {
-    color: var(--zs-blue);
+    color: var(--s-cyan);
     font-style: italic;
     font-weight: bold;
   }
 
-  /* fn, def, function */
+  /* fn, def */
   a-ki,
   a-in {
-    color: var(--zs-blue);
+    color: var(--s-cyan);
     font-style: italic;
   }
 
-  /* import, use, include */
-  a-km {
-    color: var(--zs-blue);
-    font-style: italic;
-  }
-
-  /* pub, static, const */
-  a-ky,
-  a-sc {
-    color: var(--zs-cyan);
-    font-style: italic;
-  }
-
-  /* struct, enum, type */
+  /* import */
   a-kp {
-    color: var(--zs-zima);
+    color: var(--s-cyan);
     font-style: italic;
   }
 
-  /* and, or, in, as */
-  a-kd {
-    color: var(--zs-sunset);
+  /* and, or, in */
+  a-dr,
+  a-pp {
+    color: var(--s-violet);
     font-style: italic;
   }
 
-  /* debug keywords */
-  a-ke {
-    color: var(--zs-lava);
-    font-style: italic;
-  }
+  /* #define, #include */
 
-  /* try, catch, throw */
-  a-ex {
-    color: var(--zs-red);
-  }
-
-  /* functions (bold by default in zimablue) */
+  /* functions */
   a-f,
   a-fm,
   a-fd,
   a-fc {
-    color: var(--zs-zima);
+    color: var(--s-zima);
     font-weight: bold;
   }
 
   a-fb {
-    color: var(--zs-zima-light);
+    color: var(--s-light);
     font-weight: bold;
   }
 
   a-m {
-    color: var(--zs-purple);
+    color: var(--s-violet);
     font-weight: bold;
   }
 
   /* macros */
   a-cr {
-    color: var(--zs-zima-bold);
+    color: var(--s-bold);
   }
 
-  /* constructors */
-
-  /* variables & properties */
+  /* variables */
   a-v,
   a-vm {
-    color: var(--zs-fg);
+    color: var(--s-text);
   }
 
   a-vb {
-    color: var(--zs-zima-light);
+    color: var(--s-light);
     font-style: italic;
   }
 
   /* self, this */
   a-vp {
-    color: var(--zs-orange);
+    color: var(--s-orange);
   }
 
   /* parameters */
   a-pr {
-    color: var(--zs-zima-light);
+    color: var(--s-property);
   }
 
-  /* types */
+  /* types and values */
   a-t,
   a-tq,
   a-tf {
-    color: var(--zs-cyan);
+    color: var(--s-type);
   }
 
   a-tb {
-    color: var(--zs-cyan);
+    color: var(--s-type);
     font-style: italic;
   }
 
-  /* constants & literals
-     arborium puts booleans and builtin constants (nil, null) in one tag;
-     zimablue colors booleans yellow, so that wins here. */
   a-co,
-  a-n {
-    color: var(--zs-yellow);
-  }
-
+  a-n,
   a-cb {
-    color: var(--zs-yellow);
+    color: var(--s-constant);
   }
 
   /* strings */
   a-s,
-  a-ch {
-    color: var(--zs-green);
+  a-ch,
+  a-tl {
+    color: var(--s-green);
   }
 
   a-ss,
   a-cs {
-    color: var(--zs-orange);
+    color: var(--s-orange);
   }
 
   a-se {
-    color: var(--zs-zima-bold);
+    color: var(--s-bold);
   }
 
   a-rx {
-    color: var(--zs-zima-light);
+    color: var(--s-light);
   }
 
-  /* operators & punctuation */
+  /* symbols */
   a-o {
-    color: var(--zs-zima);
+    color: var(--s-cyan);
   }
 
   a-p,
   a-pb,
-  a-pd {
-    color: var(--zs-fg-dim);
+  a-pd,
+  a-td {
+    color: var(--s-dim);
   }
 
   a-ps {
-    color: var(--zs-zima-light);
+    color: var(--s-light);
   }
 
-  /* attributes, labels, namespaces */
-  a-at {
-    color: var(--zs-zima);
-  }
-
-  a-l {
-    color: var(--zs-blue);
-  }
-
+  /* labels, tags and markup */
+  a-l,
   a-ns {
-    color: var(--zs-zima);
+    color: var(--s-cyan);
   }
 
-  /* markup / tags (HTML, XML, JSX) */
+  a-at,
   a-tg {
-    color: var(--zs-zima);
-  }
-
-  a-td {
-    color: var(--zs-fg-dim);
-  }
-
-  a-te {
-    color: var(--zs-red);
+    color: var(--s-zima);
   }
 
   a-tt {
-    color: var(--zs-zima);
+    color: var(--s-zima);
     font-weight: bold;
   }
 
   a-tu {
-    color: var(--zs-blue);
+    color: var(--s-cyan);
     text-decoration: underline;
   }
 
   a-tr {
-    color: var(--zs-zima-light);
-  }
-
-  a-tl {
-    color: var(--zs-green);
+    color: var(--s-light);
   }
 
   a-em {
@@ -257,17 +213,18 @@ pre.arborium {
     text-decoration: line-through;
   }
 
-  /* diffs & errors */
+  /* diffs and errors */
   a-da {
-    color: var(--zs-green);
+    color: var(--s-green);
   }
 
-  a-dd {
-    color: var(--zs-red);
+  a-dd,
+  a-te {
+    color: var(--s-red);
   }
 
   a-er {
-    color: var(--zs-red);
+    color: var(--s-red);
     font-weight: bold;
   }
 }
