@@ -1,33 +1,19 @@
 :root {
   color-scheme: dark;
 
-  /* Zima Blue palette — tan-wei/zimablue.nvim, default "deep space" variant */
   --zm-blue: #5bc2e7;
-  /* Zima Blue, PANTONE 2985 C */
   --zm-blue-light: #16b8f3;
-  /* special methods, headings, hover */
   --zm-blue-bold: #28c5f4;
-  /* operators, active selection */
   --zm-bg: #070b15;
-  /* deep space blue-black */
   --zm-bg-deep: #111827;
-  /* panels, code blocks, floats */
   --zm-bg-highlight: #182340;
-  /* hover, cursor line */
   --zm-bg-selection: #1e3555;
-  /* visual selection, search */
   --zm-fg: #d4d6e0;
-  /* primary text */
   --zm-fg-dim: #8b92a8;
-  /* secondary text */
   --zm-fg-inactive: #565e78;
-  /* placeholders, inactive */
   --zm-comment: #5a6380;
-  /* muted blue-gray */
   --zm-ui: #2e3852;
-  /* borders, line numbers, folds */
   --zm-border: #1e2740;
-  /* split and float borders */
   --zm-syntax-blue: #65bcff;
   --zm-cyan: #86e1fc;
   --zm-green: #b6dd87;
